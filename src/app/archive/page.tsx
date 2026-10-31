@@ -5,6 +5,7 @@ import { CATEGORY_LABELS } from "@/lib/constants";
 import { nowKst } from "@/lib/now";
 import { isSejongAuthed } from "@/lib/auth";
 import type { SessionCategory } from "@/generated/prisma/client";
+import DisciplineStatsPanel from "../DisciplineStatsPanel";
 
 export const dynamic = "force-dynamic";
 
@@ -128,6 +129,14 @@ export default async function ArchivePage({
           </div>
         </div>
 
+        {/* 연간 훈련 종목별 참가자 수 */}
+        <div className="bg-paper-raised border border-line rounded-sm p-4 shadow-[0_1px_2px_rgba(20,34,32,.06),0_8px_24px_-12px_rgba(20,34,32,.12)]">
+          <p className="font-mono-brand text-[10.5px] tracking-wide uppercase text-accent mb-3">
+            {year}년 훈련 종목별 참가자 수
+          </p>
+          <DisciplineStatsPanel stats={yearSummary.disciplineStats} />
+        </div>
+
         {/* 연간 세철포인트 Top10 */}
         <div className="bg-paper-raised border border-line rounded-sm p-4 shadow-[0_1px_2px_rgba(20,34,32,.06),0_8px_24px_-12px_rgba(20,34,32,.12)]">
           <p className="font-mono-brand text-[10.5px] tracking-wide uppercase text-accent mb-3">
@@ -209,6 +218,11 @@ export default async function ArchivePage({
                       ))}
                     </ol>
                   </div>
+                </div>
+
+                <div className="mb-4 pt-4 border-t border-line">
+                  <p className="text-xs text-ink-faint mb-2">이 달의 훈련 종목별 참가자 수</p>
+                  <DisciplineStatsPanel stats={monthSummary.disciplineStats} />
                 </div>
 
                 <div className="overflow-x-auto">

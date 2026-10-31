@@ -7,6 +7,7 @@ import { nowKst } from "@/lib/now";
 import { isSejongAuthed } from "@/lib/auth";
 import { maskName } from "@/lib/mask";
 import DonutChart from "./DonutChart";
+import DisciplineStatsPanel from "./DisciplineStatsPanel";
 
 const CATEGORY_CHART_COLOR: Record<string, string> = {
   철인3종: "var(--chart-tri)",
@@ -292,6 +293,11 @@ export default async function DashboardPage() {
               등록하면 여기 자동으로 반영됩니다.
             </p>
           )}
+        </SectionCard>
+
+        {/* Row 4.2 — 올해 훈련 종목별 참가자 수 */}
+        <SectionCard title={`${now.getUTCFullYear()}년 훈련 종목별 참가자 수`} moreHref="/archive" moreLabel="연도·월별로 보기">
+          <DisciplineStatsPanel stats={stats.disciplineStats} />
         </SectionCard>
 
         {/* Row 4.4 — 이번달 대회 접수일정 (대회가 열리는 달이 아니라 "접수가 이번달에 열리는"

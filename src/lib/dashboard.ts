@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
 import { ATTENDANCE_STAT_CATEGORIES } from "@/lib/constants";
+import { computeDisciplineStats, type DisciplineStats } from "@/lib/discipline-stats";
 import { nowKst } from "@/lib/now";
 
 // "참석 인정 기준" — AttendanceRecord가 존재하고 points > 0이면 그 날 "참석"으로 집계한다.
@@ -30,6 +31,7 @@ export type DashboardStats = {
   monthlyAttendanceLeaderboard: Array<{ memberId: string; name: string; count: number }>; // 이달의 참석 Top5 (정기훈련/공식행사만)
   distances: { swimKm: number; bikeKm: number; runKm: number; hasAnyData: boolean }; // 올해 누적 종목별 거리 (정기훈련/공식행사만, 세션거리 × 그날 출석인원)
   courseDistances: { swimKm: number; bikeKm: number; runKm: number; hasAnyData: boolean }; // 올해 세션 자체 거리 합산 (정기훈련/공식행사만, 출석인원 곱하지 않음 — 코스 기준 총거리)
+  disciplineStats: DisciplineStats; // 올해 훈련 종목별 세션수·참가자 연인원·실인원 (정기훈련/공식행사만)
 };
 
 function fmtDate(d: Date) {
@@ -166,5 +168,6 @@ export async function getDashboardStats(now: Date = nowKst()): Promise<Dashboard
     monthlyAttendanceLeaderboard,
     distances: { swimKm, bikeKm, runKm, hasAnyData },
     courseDistances: { swimKm: courseSwimKm, bikeKm: courseBikeKm, runKm: courseRunKm, hasAnyData },
+    disciplineStats: computeDisciplineStats(sessions),
   };
 }

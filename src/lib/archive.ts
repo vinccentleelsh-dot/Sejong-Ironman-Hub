@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
 import { ATTENDANCE_STAT_CATEGORIES } from "@/lib/constants";
+import { computeDisciplineStats, type DisciplineStats } from "@/lib/discipline-stats";
 import { nowKst } from "@/lib/now";
 
 // 연/월 히스토리 아카이브 — 메인 대시보드(올해/이번달 "실시간" 기준)와 달리, 특정 연도·월을
@@ -30,6 +31,7 @@ export type YearSummary = {
   maxSingleDayAttendance: { count: number; date: string } | null;
   pointsLeaderboard: Array<{ memberId: string; name: string; points: number }>;
   months: MonthBreakdown[];
+  disciplineStats: DisciplineStats;
 };
 
 export type MonthSessionRow = {
@@ -50,6 +52,7 @@ export type MonthSummary = {
   attendanceLeaderboard: Array<{ memberId: string; name: string; count: number }>;
   pointsLeaderboard: Array<{ memberId: string; name: string; points: number }>;
   sessions: MonthSessionRow[];
+  disciplineStats: DisciplineStats;
 };
 
 export async function listAvailableYears(): Promise<number[]> {
@@ -118,6 +121,7 @@ export async function getYearSummary(year: number, today: Date = nowKst()): Prom
     maxSingleDayAttendance,
     pointsLeaderboard,
     months,
+    disciplineStats: computeDisciplineStats(sessions),
   };
 }
 
@@ -184,5 +188,6 @@ export async function getMonthSummary(
         .map((a) => ({ memberId: a.memberId, name: a.member.name }))
         .sort((a, b) => a.name.localeCompare(b.name, "ko")),
     })),
+    disciplineStats: computeDisciplineStats(sessions),
   };
 }
