@@ -7,6 +7,7 @@ const NAV_ITEMS = [
   { href: "/competitions", label: "대회 계획" },
   { href: "/training-plan", label: "훈련 계획" },
   { href: "/courses", label: "코스 아카이브" },
+  { href: "/analytics", label: "분석" },
 ];
 
 export default function TopNav() {

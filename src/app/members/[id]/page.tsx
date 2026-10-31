@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getMemberProfile } from "@/lib/member-profile";
+import { getMemberDisciplineMix } from "@/lib/analytics";
 import { getMemberCompetitionHistory } from "@/lib/competitions";
 import { getMileageLeaderboard, todayDateStr } from "@/lib/dashboard-competitions";
 import { isSejongAuthed } from "@/lib/auth";
@@ -36,6 +37,7 @@ export default async function MemberProfilePage({ params }: { params: Promise<{ 
   if (!profile) notFound();
 
   const allCompetitionHistory = await getMemberCompetitionHistory(profile.name);
+  const disciplineMix = await getMemberDisciplineMix(id, year);
 
   // "참가 이력"(이미 열린 대회)과 "참가 계획"(아직 안 열린 대회)을 나눈다 — 계획은 아직
   // 뛴 게 아니므로 실적(누적거리 등)에 넣으면 안 된다 (2026.09 결정).
@@ -112,6 +114,57 @@ export default async function MemberProfilePage({ params }: { params: Promise<{ 
           <p className="text-xs text-ink-faint mt-2">
             * 참석한 날의 세션 거리를 그대로 소화한 것으로 계산 (개인 편차는 반영하지 않음)
           </p>
+        </div>
+
+        <div className="bg-paper-raised border border-line rounded-sm p-4 shadow-[0_1px_2px_rgba(20,34,32,.06),0_8px_24px_-12px_rgba(20,34,32,.12)]">
+          <p className="font-mono-brand text-[10.5px] tracking-wide uppercase text-accent mb-3">
+            {year}년 종목별 참석 비중 · 클럽 평균과 비교
+          </p>
+          {disciplineMix.attendedClassified === 0 ? (
+            <p className="text-sm text-ink-faint">종목이 입력된 세션에 참석한 기록이 없습니다.</p>
+          ) : (
+            <>
+              <ul className="space-y-2.5">
+                {disciplineMix.rows
+                  .filter((r) => r.memberCount > 0 || r.clubShare > 0)
+                  .map((r) => {
+                    const diff = Math.round((r.memberShare - r.clubShare) * 100);
+                    return (
+                      <li key={r.value}>
+                        <div className="flex items-center justify-between text-sm mb-1">
+                          <span className="text-ink">{r.label}</span>
+                          <span className="font-mono-brand text-xs [font-variant-numeric:tabular-nums]">
+                            <span className="text-ink">
+                              {r.memberCount}회 · {Math.round(r.memberShare * 100)}%
+                            </span>
+                            <span className="text-ink-faint"> / 클럽 {Math.round(r.clubShare * 100)}%</span>
+                            {diff !== 0 && (
+                              <span className={diff > 0 ? "text-good" : "text-pending"}>
+                                {" "}
+                                {diff > 0 ? "▲" : "▼"}
+                                {Math.abs(diff)}%p
+                              </span>
+                            )}
+                          </span>
+                        </div>
+                        {/* 위 막대 = 나, 아래 얇은 막대 = 클럽 평균 */}
+                        <div className="h-2 rounded-sm bg-line overflow-hidden">
+                          <div className="h-full bg-accent" style={{ width: `${Math.min(r.memberShare * 100, 100)}%` }} />
+                        </div>
+                        <div className="h-1 mt-0.5 rounded-sm bg-line overflow-hidden">
+                          <div className="h-full bg-ink-faint" style={{ width: `${Math.min(r.clubShare * 100, 100)}%` }} />
+                        </div>
+                      </li>
+                    );
+                  })}
+              </ul>
+              <p className="text-xs text-ink-faint mt-3">
+                * 비중 = 그 종목이 포함된 세션 참석 횟수 ÷ 종목이 입력된 세션 참석 횟수({disciplineMix.attendedClassified}회).
+                런+수영 같은 복합 세션은 종목마다 세서 합이 100%를 넘을 수 있어요. 클럽 평균은 같은 해 전체 세션 중
+                그 종목이 포함된 비율이라, ▼가 크면 그 종목 훈련에 상대적으로 덜 나온 거예요.
+              </p>
+            </>
+          )}
         </div>
 
         <div className="bg-paper-raised border border-line rounded-sm p-4 shadow-[0_1px_2px_rgba(20,34,32,.06),0_8px_24px_-12px_rgba(20,34,32,.12)]">
