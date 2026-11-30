@@ -29,6 +29,24 @@ const MONTH_LABELS = [
   "1월", "2월", "3월", "4월", "5월", "6월", "7월", "8월", "9월", "10월", "11월", "12월",
 ];
 
+function RegularRankingList({ rows }: { rows: Array<{ memberId: string; name: string; count: number; rank: number }> }) {
+  return (
+    <ol className="grid grid-cols-2 gap-x-6 gap-y-1.5">
+      {rows.map((p) => (
+        <li key={p.memberId} className="flex items-center justify-between text-sm">
+          <span className="flex items-center gap-2">
+            <span className="font-mono-brand text-[11px] text-ink-faint w-5 [font-variant-numeric:tabular-nums]">{p.rank}</span>
+            <Link href={`/members/${p.memberId}`} className="text-ink font-medium hover:text-accent hover:underline">
+              {p.name}
+            </Link>
+          </span>
+          <span className="font-mono-brand text-ink-soft [font-variant-numeric:tabular-nums]">{p.count}회</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 export default async function ArchivePage({
   searchParams,
 }: {
@@ -135,6 +153,29 @@ export default async function ArchivePage({
             {year}년 훈련 종목별 참가자 수
           </p>
           <DisciplineStatsPanel stats={yearSummary.disciplineStats} />
+        </div>
+
+        {/* 연간 정기훈련 참가횟수 순위 — 10위까지 보이고 나머지는 펼쳐 보기 */}
+        <div className="bg-paper-raised border border-line rounded-sm p-4 shadow-[0_1px_2px_rgba(20,34,32,.06),0_8px_24px_-12px_rgba(20,34,32,.12)]">
+          <p className="font-mono-brand text-[10.5px] tracking-wide uppercase text-accent mb-1">
+            {year}년 정기훈련 참가횟수 순위
+          </p>
+          <p className="text-xs text-ink-faint mb-3">참석 기록이 있는 정기훈련 {yearSummary.regularSessionCount}회 기준</p>
+          {yearSummary.regularRanking.length === 0 ? (
+            <p className="text-sm text-ink-faint">데이터 없음</p>
+          ) : (
+            <>
+              <RegularRankingList rows={yearSummary.regularRanking.filter((r) => r.rank <= 10)} />
+              {yearSummary.regularRanking.some((r) => r.rank > 10) && (
+                <details className="mt-3">
+                  <summary className="cursor-pointer text-xs text-accent mb-2">
+                    11위 이하 {yearSummary.regularRanking.filter((r) => r.rank > 10).length}명 보기
+                  </summary>
+                  <RegularRankingList rows={yearSummary.regularRanking.filter((r) => r.rank > 10)} />
+                </details>
+              )}
+            </>
+          )}
         </div>
 
         {/* 연간 세철포인트 Top10 */}

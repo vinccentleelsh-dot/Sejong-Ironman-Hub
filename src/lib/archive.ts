@@ -30,6 +30,8 @@ export type YearSummary = {
   averageAttendance: number;
   maxSingleDayAttendance: { count: number; date: string } | null;
   pointsLeaderboard: Array<{ memberId: string; name: string; points: number }>;
+  regularSessionCount: number; // 그 해 정기훈련 중 참석 기록이 입력된 횟수
+  regularRanking: Array<{ memberId: string; name: string; count: number; rank: number }>; // 정기훈련만, 동점은 같은 순위
   months: MonthBreakdown[];
   disciplineStats: DisciplineStats;
 };
@@ -100,6 +102,26 @@ export async function getYearSummary(year: number, today: Date = nowKst()): Prom
     .sort((a, b) => b.points - a.points)
     .slice(0, 10);
 
+  // 정기훈련 참가횟수 순위 — 공식행사·대회·자율훈련은 세지 않는다 (2026.11 요청).
+  const regularSessions = allSessions.filter((s) => s.category === "REGULAR");
+  const regularByMember = new Map<string, { name: string; count: number }>();
+  for (const s of regularSessions) {
+    for (const a of s.attendances) {
+      const entry = regularByMember.get(a.memberId) ?? { name: a.member.name, count: 0 };
+      entry.count += 1;
+      regularByMember.set(a.memberId, entry);
+    }
+  }
+  const regularSorted = Array.from(regularByMember.entries())
+    .map(([memberId, v]) => ({ memberId, name: v.name, count: v.count }))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "ko"));
+  // 동점자는 같은 순위 (1,2,2,4 방식)
+  let regularRank = 0;
+  const regularRanking = regularSorted.map((r, i) => {
+    if (i === 0 || r.count !== regularSorted[i - 1].count) regularRank = i + 1;
+    return { ...r, rank: regularRank };
+  });
+
   const months: MonthBreakdown[] = [];
   for (let m = 1; m <= 12; m++) {
     const inMonth = sessions.filter((s) => s.date.getUTCMonth() + 1 === m);
@@ -120,6 +142,8 @@ export async function getYearSummary(year: number, today: Date = nowKst()): Prom
     averageAttendance,
     maxSingleDayAttendance,
     pointsLeaderboard,
+    regularSessionCount: regularSessions.filter((s) => s.attendances.length > 0).length,
+    regularRanking,
     months,
     disciplineStats: computeDisciplineStats(sessions),
   };
