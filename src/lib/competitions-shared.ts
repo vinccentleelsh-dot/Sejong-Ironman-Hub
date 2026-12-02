@@ -49,3 +49,28 @@ export const RACE_CATEGORY_COLOR: Record<string, { text: string; bg: string }> =
   그란폰도: { text: "var(--cat-granfondo)", bg: "var(--cat-granfondo-soft)" },
   수영: { text: "var(--cat-swim)", bg: "var(--cat-swim-soft)" },
 };
+
+// 참가자 원문 → 이름 목록 (참가 순위용). 원칙은 쉼표 구분이지만 실제 데이터에는 띄어쓰기로만
+// 구분된 행도 있어서(예: "김승현 이성현 정현장") 쉼표와 공백 둘 다로 나눈다.
+// "(참가자 입력 예정)" 같은 자리표시 문구와 "미정" 토큰은 건너뛰고, 한 행에서 같은 이름은
+// 한 번만 센다(대소문자 무시). "김민수a"/"김민수b"처럼 동명이인 표기는 그대로 별개 이름이다.
+// ※ "미정"은 '김미정' 같은 실제 이름에도 들어가므로 문자열 포함이 아니라 토큰 일치로 거른다.
+export function splitParticipantNames(raw: string | null): string[] {
+  if (!raw || raw.trim() === "") return [];
+  if (/입력\s*예정/.test(raw)) return [];
+  const seen = new Set<string>();
+  const names: string[] = [];
+  for (const token of raw.split(/[,\s]+/)) {
+    const name = token.trim();
+    if (!name || name === "미정") continue;
+    if (/^\(.*\)$/.test(name)) continue; // "(미정)" 같은 괄호 표기
+    const key = name.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    names.push(name);
+  }
+  return names;
+}
+
+export type RankingRaceItem = { id: string; date: string; raceName: string; courseDetail: string | null; category: string };
+export type RankingRow = { rank: number; name: string; count: number; races: RankingRaceItem[] };

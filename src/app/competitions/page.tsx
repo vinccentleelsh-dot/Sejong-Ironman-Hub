@@ -53,7 +53,7 @@ export default async function CompetitionsPage({
           </div>
         </header>
 
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {years.map((y) => (
             <Link
               key={y}
@@ -65,6 +65,12 @@ export default async function CompetitionsPage({
               {y}년
             </Link>
           ))}
+          <Link
+            href="/competitions/ranking"
+            className="text-sm font-medium px-3 py-1.5 rounded-sm border border-line text-accent hover:bg-paper-raised sm:ml-auto"
+          >
+            🏅 참가 순위
+          </Link>
         </div>
 
         <CompetitionsTable races={races} members={members} year={year} />
