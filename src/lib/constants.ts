@@ -17,6 +17,7 @@ export const CATEGORY_LABELS: Record<SessionCategory, string> = {
   REGULAR: "정기훈련",
   OFFICIAL_EVENT: "공식행사",
   COMPETITION: "대회",
+  OFFICIAL_COMPETITION: "공식대회",
   FREE_TRAINING: "자율훈련",
 };
 
@@ -26,7 +27,8 @@ export const CATEGORY_OPTIONS = Object.entries(CATEGORY_LABELS) as Array<[Sessio
 // 대회(COMPETITION)는 여기서 빠진다 — 대회 참가 기록은 세철포인트 계산에만 쓰고,
 // "몇 명이 훈련에 나왔나" 통계에는 넣지 않는다 (2026.08 결정). 세철포인트 랭킹은
 // 이 필터와 무관하게 항상 전체 카테고리(대회 포함)로 계산한다.
-export const ATTENDANCE_STAT_CATEGORIES: SessionCategory[] = ["REGULAR", "OFFICIAL_EVENT"];
+// 공식대회(클럽 단체대회)는 2026년까지 공식행사로 입력해 출석 통계에 들어갔으므로 여기에 포함한다.
+export const ATTENDANCE_STAT_CATEGORIES: SessionCategory[] = ["REGULAR", "OFFICIAL_EVENT", "OFFICIAL_COMPETITION"];
 
 export const DISCIPLINE_OPTIONS = [
   { value: "SWIM", label: "수영" },
@@ -52,5 +54,5 @@ export function formatDisciplines(disciplines: string | null) {
 // 개별 입력한다. SessionsTable(수동 참석 체크)과 훈련계획 엑셀 업로드(자동 참석자 반영)가
 // 이 기준을 공유한다.
 export function defaultAttendancePoints(category: SessionCategory) {
-  return category === "COMPETITION" ? 0 : 3;
+  return category === "COMPETITION" || category === "OFFICIAL_COMPETITION" ? 0 : 3;
 }

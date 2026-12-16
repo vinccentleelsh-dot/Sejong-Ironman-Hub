@@ -20,6 +20,7 @@ export const CATEGORY_LABEL_TO_ENUM: Record<string, SessionCategory> = {
   정기훈련: "REGULAR",
   공식행사: "OFFICIAL_EVENT",
   대회: "COMPETITION",
+  공식대회: "OFFICIAL_COMPETITION",
   자율훈련: "FREE_TRAINING",
 };
 
@@ -102,7 +103,7 @@ export function parseRow(cells: string[], rowIndex: number): ParsedRow {
 
   const categoryLabel = (cells[1] ?? "").trim();
   const category = CATEGORY_LABEL_TO_ENUM[categoryLabel] ?? null;
-  if (!category) errors.push(`분류 "${categoryLabel}"를 알 수 없습니다 (정기훈련/공식행사/대회/자율훈련 중 하나)`);
+  if (!category) errors.push(`분류 "${categoryLabel}"를 알 수 없습니다 (정기훈련/공식행사/대회/공식대회/자율훈련 중 하나)`);
 
   return {
     rowIndex,

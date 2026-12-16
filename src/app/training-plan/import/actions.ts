@@ -82,12 +82,22 @@ async function commitImportRows(
   let attendanceCreated = 0;
   const unmatchedNames = new Set<string>();
 
+  // 같은 날짜+분류가 한 번에 2줄 이상이면(예: 하루에 대회 2개) 행사명까지 같아야 같은 세션으로 본다.
+  const keyCount = new Map<string, number>();
+  for (const row of rows) {
+    const key = `${row.date}|${row.category}`;
+    keyCount.set(key, (keyCount.get(key) ?? 0) + 1);
+  }
+
   for (const row of rows) {
     if (!row.date || !row.category) continue; // 유효하지 않은 행은 건너뜀 (미리보기에서 이미 걸러진 것을 전제)
 
     const date = new Date(`${row.date}T00:00:00.000Z`);
     const existing = await prisma.trainingSession.findFirst({
-      where: { date, category: row.category },
+      where:
+        (keyCount.get(`${row.date}|${row.category}`) ?? 0) > 1
+          ? { date, category: row.category, title: row.title }
+          : { date, category: row.category },
     });
 
     const data = {

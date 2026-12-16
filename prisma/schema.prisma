@@ -44,7 +44,8 @@ model TrainingSession {
 enum SessionCategory {
   REGULAR // 정기훈련
   OFFICIAL_EVENT // 공식행사 (안전기원제, 세종철인의 밤 등)
-  COMPETITION // 대회 (하프/올림픽/킹/공식대회 등)
+  COMPETITION // 대회 (하프/올림픽/킹 등)
+  OFFICIAL_COMPETITION // 공식대회 (클럽 단체대회) — 나중에 따로 세기 위해 분리 (2026.12 결정)
   FREE_TRAINING // 자율훈련
 }
 

@@ -41,6 +41,7 @@ function CategoryBadge({ category }: { category: SessionCategory }) {
     REGULAR: "bg-accent-soft text-accent",
     OFFICIAL_EVENT: "bg-gold-soft text-gold",
     COMPETITION: "bg-pending-soft text-pending",
+    OFFICIAL_COMPETITION: "bg-good-soft text-good",
     FREE_TRAINING: "bg-line text-ink-soft",
   };
   return (

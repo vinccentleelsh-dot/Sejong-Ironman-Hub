@@ -106,7 +106,7 @@ export default function ImportPanel() {
         <p className="text-xs text-ink-faint mt-2">
           분류는 <b className="text-ink-soft">{Object.keys(CATEGORY_LABEL_TO_ENUM).join(" / ")}</b> 중 하나여야
           합니다. 첫 줄이 헤더면 자동으로 건너뜁니다. 같은 날짜 + 같은 분류의 세션이 이미 있으면 값을
-          덮어쓰고, 없으면 새로 만듭니다. <b className="text-ink-soft">참석자</b>는 기존 회원 이름과 정확히
+          덮어쓰고, 없으면 새로 만듭니다. 한 번에 같은 날짜·분류가 2줄 이상이면 행사명까지 같아야 덮어씁니다. <b className="text-ink-soft">참석자</b>는 기존 회원 이름과 정확히
           일치해야 자동으로 연결되고(기본 포인트: 정기훈련·공식행사·자율훈련 3점 / 대회 0점 — 대회는
           완주 코스마다 달라 가져오기 후 개별 입력 필요), 이미 참석 기록이 있는 사람은 건드리지 않습니다.
           이름이 회원 명단과 안 맞으면 가져오기 후 결과에 표시됩니다.
