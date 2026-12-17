@@ -9,6 +9,7 @@ import {
   joinRaceAction,
   leaveRaceAction,
 } from "./actions";
+import ShareButton from "./ShareButton";
 import {
   RACE_CATEGORIES,
   RACE_CATEGORY_COLOR,
@@ -481,11 +482,12 @@ export default function CompetitionsTable({
 
   return (
     <div className="bg-paper-raised border border-line rounded-sm shadow-[0_1px_2px_rgba(20,34,32,.06),0_8px_24px_-12px_rgba(20,34,32,.12)]">
-      <div className="flex items-center justify-between p-4 pb-0">
+      <div className="flex flex-wrap items-center justify-between gap-2 p-4 pb-0">
         <p className="font-mono-brand text-[10.5px] tracking-wide uppercase text-accent">
           {year}년 대회 캘린더 · {races.length}건
         </p>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          <ShareButton races={races} year={year} />
           <a
             href="/api/export/competitions"
             className="text-sm font-medium text-accent border border-accent/40 rounded-sm px-3 py-1 hover:bg-accent-soft"

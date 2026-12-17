@@ -74,3 +74,27 @@ export function splitParticipantNames(raw: string | null): string[] {
 
 export type RankingRaceItem = { id: string; date: string; raceName: string; courseDetail: string | null; category: string };
 export type RankingRow = { rank: number; name: string; count: number; races: RankingRaceItem[] };
+
+// 카톡 공유용 글 — 날짜순, 월별로 묶어서 "4.10 대회명 (코스) - 이름, 이름" 한 줄씩.
+export function buildShareText(races: CompetitionRaceRow[], year: number, today = new Date()): string {
+  const asOf = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric" }).format(today);
+  const lines = [`${year}년 대회 접수 현황 (${asOf} 기준)`];
+  let month = 0;
+  for (const race of [...races].sort((a, b) => a.startDate.localeCompare(b.startDate))) {
+    if (race.month !== month) {
+      month = race.month;
+      lines.push("", `[${month}월]`);
+    }
+    // "4/3(토)" → "4.3", "4/9~11" → "4.9~11"
+    const date = race.dateLabel.replace(/\([^)]*\)/g, "").replace(/\//g, ".").trim();
+    let name = race.raceName.trim();
+    const course = race.courseDetail?.trim() ?? "";
+    // 대회명이 "챌린지 군산 T100"인데 코스가 T50인 경우 "T100 (T50)"처럼 보이지 않게 뒤의 T100을 뗀다
+    if (/^T\d+$/.test(course)) name = name.replace(/\s+T\d+$/, "");
+    const squash = (s: string) => s.replace(/\s/g, "");
+    const courseText = course && !squash(name).includes(squash(course)) ? ` (${course})` : "";
+    const who = race.isPending ? [] : race.participants.map((p) => p.name);
+    lines.push(`${date} ${name}${courseText}${who.length ? ` - ${who.join(", ")}` : ""}`);
+  }
+  return lines.join("\n");
+}
