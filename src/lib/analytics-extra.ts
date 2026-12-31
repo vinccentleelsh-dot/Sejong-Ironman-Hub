@@ -246,14 +246,12 @@ export async function getRetention(year: number, today: Date = nowKst()): Promis
 // 장소별 참석 — 훈련 설명에 적힌 장소 이름으로 묶는다. 한 훈련에 장소가 둘이면 양쪽에 센다.
 // ─────────────────────────────────────────────────────────────
 const PLACES: Array<[string, RegExp]> = [
-  ["호수공원", /호수공원/],
+  ["호수공원·중앙공원", /호수공원|중앙공원/], // 런 뒤에 가는 청사 수영장은 같은 날 같은 훈련이라 따로 세지 않는다
   ["학나래교·숲뜰근린공원", /학나래교|숲뜰/],
   ["조치원 트랙", /조치원|세종시민운동장/],
-  ["추목 수영장", /추목/],
-  ["청사 수영장", /청사\s*수영장/],
+  ["추목 수영장·자운대", /추목|자운대/], // 추목 수영장이 자운대 안에 있다
   ["마곡사", /마곡사/],
   ["오동리", /오동리/],
-  ["자운대", /자운대/],
   ["참샘", /참샘/],
   ["금병산·바람재", /금병산|바람재/],
   ["이응교·합강", /이응교|합강/],
@@ -265,19 +263,28 @@ const PLACES: Array<[string, RegExp]> = [
   ["세종보·항공대", /세종보|항공대/],
 ];
 
-export type PlaceRow = { place: string; sessions: number; total: number; average: number; max: number; last: string };
+// 장소가 바뀐 훈련은 실제로 간 곳만 센다 — "A → B"는 B, "(기상 악화로 B 실시)"는 B
+function actualPlaceText(text: string) {
+  const moved = text.match(/기상\s*악화로\s*(.+?)\s*실시/);
+  if (moved) return moved[1];
+  const arrow = text.lastIndexOf("→");
+  return arrow >= 0 ? text.slice(arrow + 1) : text;
+}
+
+export type PlaceRow = { place: string; sessions: number; total: number; average: number; max: number; min: number; last: string };
 
 export async function getPlaceStats(year: number | null, today: Date = nowKst()): Promise<PlaceRow[]> {
   const all = counted(await loadPastSessions(today)).filter((s) => year === null || s.date.getUTCFullYear() === year);
   const map = new Map<string, PlaceRow>();
   for (const s of all) {
-    const text = `${s.title ?? ""} ${s.description ?? ""}`;
+    const text = actualPlaceText(`${s.title ?? ""} ${s.description ?? ""}`);
     for (const [place, re] of PLACES) {
       if (!re.test(text)) continue;
-      const e = map.get(place) ?? { place, sessions: 0, total: 0, average: 0, max: 0, last: "" };
+      const e = map.get(place) ?? { place, sessions: 0, total: 0, average: 0, max: 0, min: Infinity, last: "" };
       e.sessions += 1;
       e.total += s.attendances.length;
       e.max = Math.max(e.max, s.attendances.length);
+      e.min = Math.min(e.min, s.attendances.length);
       e.last = isoDate(s.date);
       map.set(place, e);
     }

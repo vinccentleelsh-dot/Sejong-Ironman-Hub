@@ -510,7 +510,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
         </Section>
 
         {/* ⑧ 장소별 참석 */}
-        <Section title={`장소별 참석 · ${year}년`} note="훈련 설명에 적힌 장소 이름으로 묶었어요. 한 훈련에 장소가 둘이면 양쪽에 세요.">
+        <Section title={`장소별 참석 · ${year}년`} note="훈련 설명에 적힌 장소 이름으로 묶었어요. 한 훈련에 장소가 둘이면 양쪽에 세고, 장소가 바뀐 날은 실제로 간 곳만 세요.">
           {places.length === 0 ? (
             <p className="text-sm text-ink-faint">장소를 알 수 있는 훈련이 없어요.</p>
           ) : (
@@ -520,7 +520,8 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
                   <th className={TH}>장소</th>
                   <th className={`${TH} text-right`}>횟수</th>
                   <th className={`${TH} text-right`}>평균 참석</th>
-                  <th className={`${TH} text-right`}>최다</th>
+                  <th className={`${TH} text-right`}>최고</th>
+                  <th className={`${TH} text-right`}>최저</th>
                   <th className={TH}>마지막</th>
                 </tr>
               </thead>
@@ -531,6 +532,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
                     <td className={`px-2 py-1.5 text-right text-ink-soft ${NUM}`}>{r.sessions}회</td>
                     <td className={`px-2 py-1.5 text-right text-ink font-medium ${NUM}`}>{fmt(r.average, 1)}명</td>
                     <td className={`px-2 py-1.5 text-right text-ink-soft ${NUM}`}>{r.max}명</td>
+                    <td className={`px-2 py-1.5 text-right text-ink-soft ${NUM}`}>{r.min}명</td>
                     <td className={`px-2 py-1.5 text-ink-faint ${NUM}`}>{r.last}</td>
                   </tr>
                 ))}
