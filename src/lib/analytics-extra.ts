@@ -274,9 +274,9 @@ function actualPlaceText(text: string) {
 export type PlaceRow = { place: string; sessions: number; total: number; average: number; max: number; min: number; last: string };
 
 export async function getPlaceStats(year: number | null, today: Date = nowKst()): Promise<PlaceRow[]> {
-  // 장소는 정기훈련만 본다 — 해맞이 같은 공식행사는 훈련 장소로 세지 않는다 (운영진 결정)
+  // 1월 1일 해맞이는 훈련 장소로 세지 않는다 (운영진 결정). 안전기원제처럼 훈련을 겸한 공식행사는 센다.
   const all = counted(await loadPastSessions(today)).filter(
-    (s) => s.category === "REGULAR" && (year === null || s.date.getUTCFullYear() === year)
+    (s) => !/해맞이/.test(`${s.title ?? ""} ${s.description ?? ""}`) && (year === null || s.date.getUTCFullYear() === year)
   );
   const map = new Map<string, PlaceRow>();
   for (const s of all) {
