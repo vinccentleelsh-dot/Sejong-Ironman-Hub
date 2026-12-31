@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isAdmin, isSejongAuthed } from "@/lib/auth";
+import { isAdmin } from "@/lib/auth";
 import { getMemberYearSummary } from "@/lib/analytics-extra";
 import { MEMBERSHIP_STATUS_LABELS } from "@/lib/constants";
 import { toCsv } from "@/lib/csv";
@@ -9,8 +9,8 @@ export const dynamic = "force-dynamic";
 
 // 회원별 연간 요약표 CSV — 분석 화면의 표와 같은 내용
 export async function GET(req: Request) {
-  if (!(await isSejongAuthed()) && !(await isAdmin())) {
-    return NextResponse.json({ error: "세종철인 인증 또는 운영자 권한이 필요합니다." }, { status: 401 });
+  if (!(await isAdmin())) {
+    return NextResponse.json({ error: "운영자 권한이 필요합니다." }, { status: 401 });
   }
   const year = Number(new URL(req.url).searchParams.get("year")) || nowKst().getUTCFullYear();
   const { rows } = await getMemberYearSummary(year);

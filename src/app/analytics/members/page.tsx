@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { isSejongAuthed } from "@/lib/auth";
+import { isAdmin } from "@/lib/auth";
 import { listAvailableYears } from "@/lib/archive";
 import { getMemberYearSummary } from "@/lib/analytics-extra";
 import { MEMBERSHIP_STATUS_LABELS, STAT_LABEL } from "@/lib/constants";
@@ -12,7 +12,7 @@ const TH = "px-2 py-1.5 font-mono-brand text-[10.5px] uppercase text-ink-faint w
 const TD = "px-2 py-1.5 whitespace-nowrap font-mono-brand [font-variant-numeric:tabular-nums]";
 
 export default async function MemberSummaryPage({ searchParams }: { searchParams: Promise<{ year?: string }> }) {
-  if (!(await isSejongAuthed())) redirect("/competitions/login?redirectTo=/analytics/members");
+  if (!(await isAdmin())) redirect("/admin/login?redirectTo=/analytics/members");
 
   const today = nowKst();
   const thisYear = today.getUTCFullYear();

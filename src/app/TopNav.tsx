@@ -10,8 +10,9 @@ const NAV_ITEMS = [
   { href: "/competitions", label: "대회 계획" },
   { href: "/training-plan", label: "훈련 계획" },
   { href: "/courses", label: "코스 아카이브" },
-  { href: "/analytics", label: "분석" },
 ];
+// 분석은 운영진만 본다 — 로그인한 운영진에게만 메뉴가 보인다
+const ADMIN_NAV_ITEMS = [{ href: "/analytics", label: "분석" }];
 
 export default async function TopNav() {
   const admin = await isAdmin();
@@ -27,7 +28,7 @@ export default async function TopNav() {
         <span className="text-line" aria-hidden>
           |
         </span>
-        {NAV_ITEMS.map((item) => (
+        {(admin ? [...NAV_ITEMS, ...ADMIN_NAV_ITEMS] : NAV_ITEMS).map((item) => (
           <Link
             key={item.href}
             href={item.href}

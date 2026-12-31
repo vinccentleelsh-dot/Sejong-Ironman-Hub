@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { isSejongAuthed } from "@/lib/auth";
+import { isAdmin } from "@/lib/auth";
 import { listAvailableYears } from "@/lib/archive";
 import {
   getChurnRisk,
@@ -79,7 +79,8 @@ function PeriodCell({ s }: { s: PeriodStat | null }) {
 }
 
 export default async function AnalyticsPage({ searchParams }: { searchParams: Promise<{ year?: string }> }) {
-  if (!(await isSejongAuthed())) redirect("/competitions/login?redirectTo=/analytics");
+  // 분석은 운영진만 본다 (2026.12 결정) — 회원 인증만으로는 열리지 않는다
+  if (!(await isAdmin())) redirect("/admin/login?redirectTo=/analytics");
 
   const today = nowKst();
   const years = await listAvailableYears();
