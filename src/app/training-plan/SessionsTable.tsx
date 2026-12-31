@@ -13,6 +13,8 @@ export type SessionRow = {
   category: SessionCategory;
   title: string | null;
   description: string | null;
+  leaderName: string | null;
+  supportName: string | null;
   disciplines: string | null;
   swimKm: number;
   bikeKm: number;
@@ -162,7 +164,7 @@ function EditForm({
 
   return (
     <tr className="bg-accent-soft/40">
-      <td colSpan={8} className="p-3">
+      <td colSpan={10} className="p-3">
         <form
           action={async (fd) => {
             await updateSessionAction(fd);
@@ -203,6 +205,22 @@ function EditForm({
                 defaultValue={row.title ?? ""}
                 placeholder="정기훈련이면 비워두기"
                 className="border border-line rounded-sm px-2 py-1.5 bg-paper-raised text-sm w-44"
+              />
+            </label>
+            <label className="flex flex-col gap-1 text-xs text-ink-faint">
+              훈련담당
+              <input
+                name="leaderName"
+                defaultValue={row.leaderName ?? ""}
+                className="border border-line rounded-sm px-2 py-1.5 bg-paper-raised text-sm w-32"
+              />
+            </label>
+            <label className="flex flex-col gap-1 text-xs text-ink-faint">
+              보급담당
+              <input
+                name="supportName"
+                defaultValue={row.supportName ?? ""}
+                className="border border-line rounded-sm px-2 py-1.5 bg-paper-raised text-sm w-32"
               />
             </label>
           </div>
@@ -300,7 +318,7 @@ function EditForm({
 function NewSessionForm({ members, onDone }: { members: MemberOption[]; onDone: () => void }) {
   return (
     <tr className="bg-good-soft/40">
-      <td colSpan={8} className="p-3">
+      <td colSpan={10} className="p-3">
         <form
           action={async (fd) => {
             await createSessionAction(fd);
@@ -331,6 +349,20 @@ function NewSessionForm({ members, onDone }: { members: MemberOption[]; onDone: 
             <label className="flex flex-col gap-1 text-xs text-ink-faint">
               대회/행사명
               <input name="title" className="border border-line rounded-sm px-2 py-1.5 bg-paper-raised text-sm w-40" />
+            </label>
+            <label className="flex flex-col gap-1 text-xs text-ink-faint">
+              훈련담당
+              <input
+                name="leaderName"
+                className="border border-line rounded-sm px-2 py-1.5 bg-paper-raised text-sm w-32"
+              />
+            </label>
+            <label className="flex flex-col gap-1 text-xs text-ink-faint">
+              보급담당
+              <input
+                name="supportName"
+                className="border border-line rounded-sm px-2 py-1.5 bg-paper-raised text-sm w-32"
+              />
             </label>
           </div>
 
@@ -404,6 +436,8 @@ export default function SessionsTable({
               <th className="px-2 py-2 font-mono-brand text-[10.5px] uppercase text-ink-faint whitespace-nowrap">날짜</th>
               <th className="px-2 py-2 font-mono-brand text-[10.5px] uppercase text-ink-faint">분류</th>
               <th className="px-2 py-2 font-mono-brand text-[10.5px] uppercase text-ink-faint">설명</th>
+              <th className="px-2 py-2 font-mono-brand text-[10.5px] uppercase text-ink-faint whitespace-nowrap">훈련담당</th>
+              <th className="px-2 py-2 font-mono-brand text-[10.5px] uppercase text-ink-faint whitespace-nowrap">보급담당</th>
               <th className="px-2 py-2 font-mono-brand text-[10.5px] uppercase text-ink-faint">참석자</th>
               <th className="px-2 py-2 font-mono-brand text-[10.5px] uppercase text-ink-faint">종목</th>
               <th className="px-2 py-2 font-mono-brand text-[9px] uppercase text-ink-faint/70 text-right whitespace-nowrap">
@@ -432,6 +466,8 @@ export default function SessionsTable({
                   <td className="px-2 py-2 text-ink-faint text-xs max-w-[220px] line-clamp-3" title={row.description ?? ""}>
                     {row.description ? oneLine(row.description) : ""}
                   </td>
+                  <td className="px-2 py-2 text-xs text-ink-soft min-w-[56px]">{row.leaderName ?? "—"}</td>
+                  <td className="px-2 py-2 text-xs text-ink-soft min-w-[56px]">{row.supportName ?? "—"}</td>
                   <td className="px-2 py-2 min-w-[160px]">
                     {row.attendees.length > 0 ? (
                       <>

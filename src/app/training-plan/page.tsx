@@ -48,6 +48,8 @@ export default async function TrainingPlanPage({
     category: s.category,
     title: s.title,
     description: s.description,
+    leaderName: s.leaderName,
+    supportName: s.supportName,
     disciplines: s.disciplines,
     swimKm: s.swimKm,
     bikeKm: s.bikeKm,

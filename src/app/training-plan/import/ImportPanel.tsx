@@ -99,6 +99,8 @@ export default function ImportPanel() {
                 <td className="border border-line px-2 py-1">0</td>
                 <td className="border border-line px-2 py-1">5</td>
                 <td className="border border-line px-2 py-1">김철수, 이영희</td>
+                <td className="border border-line px-2 py-1">김철수</td>
+                <td className="border border-line px-2 py-1">이영희</td>
               </tr>
             </tbody>
           </table>
@@ -209,6 +211,8 @@ export default function ImportPanel() {
                   <th className="border border-line px-2 py-1 text-left">종목</th>
                   <th className="border border-line px-2 py-1 text-left">거리(S/B/R)</th>
                   <th className="border border-line px-2 py-1 text-left">참석자</th>
+                  <th className="border border-line px-2 py-1 text-left">훈련담당</th>
+                  <th className="border border-line px-2 py-1 text-left">보급담당</th>
                   <th className="border border-line px-2 py-1 text-left">상태</th>
                 </tr>
               </thead>
@@ -225,6 +229,8 @@ export default function ImportPanel() {
                     <td className="border border-line px-2 py-1 max-w-[220px] truncate" title={r.participantNames.join(", ")}>
                       {r.participantNames.length > 0 ? `${r.participantNames.length}명 — ${r.participantNames.join(", ")}` : "—"}
                     </td>
+                    <td className="border border-line px-2 py-1">{r.leaderName ?? "—"}</td>
+                    <td className="border border-line px-2 py-1">{r.supportName ?? "—"}</td>
                     <td className="border border-line px-2 py-1">
                       {r.errors.length > 0 ? (
                         <span className="text-pending">{r.errors.join("; ")}</span>

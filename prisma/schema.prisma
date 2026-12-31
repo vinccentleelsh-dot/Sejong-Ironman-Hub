@@ -24,7 +24,10 @@ model TrainingSession {
   title       String? // 예: "안전기원제", "나주듀애슬론" 등 공식행사/대회명
   description String? // 코스 상세 설명 원문 (엑셀 셀 텍스트 그대로)
 
-  // 리더/보급 담당자 필드는 뺐다 — 지금은 고정 담당자 없이 시간 되는 사람이 그때그때 맡음 (2026.08 결정)
+  // 훈련담당 운영진·보급 담당자 — 2027년부터 회차마다 담당을 정해서 다시 넣었다 (2026.12 결정).
+  // 이름 외에 "ALL"(전원), "X"(없음)도 그대로 적는다.
+  leaderName  String?
+  supportName String?
 
   // 이번에 신규로 추가하는 종목별 거리(km) — 참석자 개인 누적거리 자동계산의 기준값
   swimKm Float @default(0)

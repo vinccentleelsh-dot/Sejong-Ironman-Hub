@@ -4,7 +4,7 @@ import ExcelJS from "exceljs";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
-import { parseRow, looksLikeHeaderRow, type ParsedRow } from "@/lib/import-template";
+import { IMPORT_COLUMNS, parseRow, looksLikeHeaderRow, type ParsedRow } from "@/lib/import-template";
 import { defaultAttendancePoints } from "@/lib/constants";
 
 export async function parsePastedTextAction(formData: FormData): Promise<ParsedRow[]> {
@@ -32,7 +32,7 @@ export async function parseFileAction(formData: FormData): Promise<ParsedRow[]> 
     const rows: ParsedRow[] = [];
     sheet.eachRow((row, rowNumber) => {
       const cells: string[] = [];
-      for (let c = 1; c <= 9; c++) {
+      for (let c = 1; c <= IMPORT_COLUMNS.length; c++) {
         const cell = row.getCell(c);
         let value = cell.value;
         if (value && typeof value === "object" && "text" in value) value = (value as { text: string }).text;
@@ -109,6 +109,9 @@ async function commitImportRows(
       swimKm: row.swimKm,
       bikeKm: row.bikeKm,
       runKm: row.runKm,
+      // 담당 칸이 비어 있으면 이미 적어 둔 담당자를 지우지 않는다
+      ...(row.leaderName ? { leaderName: row.leaderName } : {}),
+      ...(row.supportName ? { supportName: row.supportName } : {}),
     };
 
     let sessionId: string;

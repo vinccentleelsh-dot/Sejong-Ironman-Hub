@@ -28,11 +28,13 @@ export async function GET() {
     s.swimKm + s.bikeKm + s.runKm,
     s.attendances.length,
     s.attendances.map((a) => a.member.name).join(", "),
+    s.leaderName ?? "",
+    s.supportName ?? "",
     s.description ?? "",
   ]);
 
   const csv = toCsv(
-    ["날짜", "분류", "대회/행사명", "종목", "Swim(km)", "Bike(km)", "Run(km)", "합계(km)", "참석인원", "참석자", "설명"],
+    ["날짜", "분류", "대회/행사명", "종목", "Swim(km)", "Bike(km)", "Run(km)", "합계(km)", "참석인원", "참석자", "훈련담당", "보급담당", "설명"],
     rows
   );
   const filename = `sejong-triathlon-sessions-${new Date().toISOString().slice(0, 10)}.csv`;

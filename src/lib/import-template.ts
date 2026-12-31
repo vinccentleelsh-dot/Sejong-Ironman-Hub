@@ -1,7 +1,7 @@
 import type { SessionCategory } from "@/generated/prisma/client";
 
 // 연도별 훈련계획 업로드 — 고정 컬럼 순서 템플릿 (엑셀 업로드 · 구글시트 붙여넣기 공용)
-// 헤더 텍스트 자체는 사람이 읽기 위한 것일 뿐, 실제 매핑은 "컬럼 위치(A~J)"로 고정한다 —
+// 헤더 텍스트 자체는 사람이 읽기 위한 것일 뿐, 실제 매핑은 "컬럼 위치(A~K)"로 고정한다 —
 // 구글시트/엑셀마다 헤더 표기가 조금씩 달라져도 안정적으로 가져오기 위함.
 
 export const IMPORT_COLUMNS = [
@@ -14,6 +14,8 @@ export const IMPORT_COLUMNS = [
   "Bike(km)",
   "Run(km)",
   "참석자(이름,이름,...)",
+  "훈련담당",
+  "보급담당",
 ] as const;
 
 export const CATEGORY_LABEL_TO_ENUM: Record<string, SessionCategory> = {
@@ -40,6 +42,8 @@ export type ParsedRow = {
   title: string | null;
   disciplines: string | null;
   description: string | null;
+  leaderName: string | null;
+  supportName: string | null;
   swimKm: number;
   bikeKm: number;
   runKm: number;
@@ -117,6 +121,8 @@ export function parseRow(cells: string[], rowIndex: number): ParsedRow {
     bikeKm: num(cells[6]),
     runKm: num(cells[7]),
     participantNames: parseParticipantNames(cells[8]),
+    leaderName: trimmedOrNull(cells[9]),
+    supportName: trimmedOrNull(cells[10]),
     errors,
   };
 }
