@@ -1,47 +1,13 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { isAdmin } from "@/lib/auth";
-import { getMonthlyReport } from "@/lib/monthly-report";
-import { RACE_CATEGORY_COLOR } from "@/lib/competitions-shared";
+import { getMonthlyReport, getAnnualReport } from "@/lib/monthly-report";
+import AnnualReport from "./AnnualReport";
+import { CARD, Badge, CategoryTag, StatTile, RANK_MEDAL } from "./report-ui";
 import PrintButton from "./PrintButton";
 import WeeklyBarChart from "./WeeklyBarChart";
 
 export const dynamic = "force-dynamic";
-
-const CARD = "bg-paper-raised border border-line rounded-sm shadow-[0_1px_2px_rgba(20,34,32,.06),0_8px_24px_-12px_rgba(20,34,32,.12)] p-6 print:break-after-page";
-
-function Badge({ children }: { children: React.ReactNode }) {
-  return (
-    <span className="inline-flex items-center gap-1.5 bg-accent text-accent-ink text-xs font-bold rounded-full px-3 py-1 mb-3">
-      {children}
-    </span>
-  );
-}
-
-function CategoryTag({ category }: { category: string }) {
-  const c = RACE_CATEGORY_COLOR[category] ?? { text: "var(--ink-soft)", bg: "var(--line)" };
-  return (
-    <span
-      className="inline-block text-[11px] font-medium px-1.5 py-0.5 rounded-sm whitespace-nowrap"
-      style={{ color: c.text, backgroundColor: c.bg }}
-    >
-      {category}
-    </span>
-  );
-}
-
-function StatTile({ label, value, unit }: { label: string; value: string; unit?: string }) {
-  return (
-    <div className="bg-paper rounded-sm px-3 py-3 text-center">
-      <b className="block font-display text-2xl text-ink [font-variant-numeric:tabular-nums]">
-        {value}
-        {unit ? <span className="text-sm text-ink-soft ml-0.5">{unit}</span> : null}
-      </b>
-    </div>
-  );
-}
-
-const RANK_MEDAL: Record<number, string> = { 1: "🥇", 2: "🥈", 3: "🥉" };
 
 export default async function AdminMonthlyReportPage({
   searchParams,
@@ -56,9 +22,11 @@ export default async function AdminMonthlyReportPage({
 
   const sp = await searchParams;
   const year = Number(sp.year) || defaultYear;
+  const isAnnual = sp.month === "all";
   const month = Number(sp.month) || defaultMonth;
 
   const report = await getMonthlyReport(year, month);
+  const annual = isAnnual ? await getAnnualReport(year) : null;
 
   const yearOptions = Array.from({ length: 4 }, (_, i) => now.getUTCFullYear() - 2 + i);
 
@@ -72,8 +40,8 @@ export default async function AdminMonthlyReportPage({
                 관리자 페이지
               </Link>
             </p>
-            <h1 className="font-display text-2xl text-ink">📰 월간 리포트 출력</h1>
-            <p className="text-sm text-ink-soft mt-1">훈련 현황·이달의 세철포인트·대회 소식을 한 장으로 뽑아요.</p>
+            <h1 className="font-display text-2xl text-ink">📰 월간·연간 리포트 출력</h1>
+            <p className="text-sm text-ink-soft mt-1">훈련 현황·세철포인트·대회 소식을 월별 또는 1년 단위로 뽑아요.</p>
           </div>
           <Link href="/admin/settings" className="text-sm font-medium text-accent hover:underline">
             ← 관리자 페이지
@@ -92,8 +60,9 @@ export default async function AdminMonthlyReportPage({
             </select>
           </label>
           <label className="flex flex-col gap-1 text-xs text-ink-faint">
-            월
-            <select name="month" defaultValue={month} className="border border-line rounded-sm px-2 py-1.5 bg-paper-raised text-sm">
+            기간
+            <select name="month" defaultValue={isAnnual ? "all" : month} className="border border-line rounded-sm px-2 py-1.5 bg-paper-raised text-sm">
+              <option value="all">연간 (1년 전체)</option>
               {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
                 <option key={m} value={m}>
                   {m}월
@@ -107,6 +76,10 @@ export default async function AdminMonthlyReportPage({
           <PrintButton />
         </form>
 
+        {annual ? (
+          <AnnualReport report={annual} />
+        ) : (
+          <>
         {/* ---------------- 표지 ---------------- */}
         <div className={CARD}>
           <Badge>{report.year}년 {report.month}월</Badge>
@@ -256,6 +229,9 @@ export default async function AdminMonthlyReportPage({
           </p>
           <p className="font-mono-brand text-sm text-accent">🔗 sejong-ironman-hub.vercel.app</p>
         </div>
+
+          </>
+        )}
 
         <p className="print:hidden text-xs text-ink-faint">
           * 참가자 이름은 공유용 출력물이라 실명 대신 마스킹해서 표시돼요(예: 김●●). 인쇄 대화상자에서

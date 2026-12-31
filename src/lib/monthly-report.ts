@@ -168,3 +168,144 @@ export async function getMonthlyReport(year: number, month: number): Promise<Mon
     upcomingTotalParticipants,
   };
 }
+
+export type AnnualReport = {
+  year: number;
+  generatedAt: string;
+  isPartial: boolean; // 아직 끝나지 않은 해
+
+  training: {
+    sessionCount: number;
+    totalAttendance: number;
+    averageAttendance: number;
+    attendeeCount: number; // 한 번이라도 참석한 회원 수
+    maxAttendance: { count: number; date: string } | null;
+    monthlyAverage: Array<{ date: string; label: string; count: number }>; // 월별 회당 평균 참석
+  };
+
+  pointsTop: Array<{ memberId: string; name: string; points: number; rank: number }>;
+
+  races: {
+    raceCount: number;
+    totalParticipants: number; // 참가 연인원
+    athleteCount: number; // 대회에 한 번이라도 나간 사람 수
+    byCategory: Array<{ category: string; raceCount: number; participants: number }>;
+    topAthletes: Array<{ name: string; count: number; rank: number }>; // 이름 마스킹
+    topRaces: Array<{ id: string; raceName: string; category: string; dateLabel: string; courseDetail: string | null; participantCount: number }>;
+  };
+
+  next: { year: number; raceCount: number; totalParticipants: number };
+};
+
+export async function getAnnualReport(year: number): Promise<AnnualReport> {
+  const today = nowKst();
+  const todayKey = fmtDate(new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate())));
+
+  // 아직 열리지 않은 훈련은 평균을 깎으므로 오늘까지만 센다
+  const sessions = (
+    await prisma.trainingSession.findMany({
+      where: { date: { gte: new Date(Date.UTC(year, 0, 1)), lt: new Date(Date.UTC(year + 1, 0, 1)) } },
+      include: { attendances: { include: { member: true } } },
+      orderBy: { date: "asc" },
+    })
+  ).filter((s) => fmtDate(s.date) <= todayKey);
+  const statSessions = sessions.filter((s) => isStatCategory(s.category));
+  const totalAttendance = statSessions.reduce((sum, s) => sum + s.attendances.length, 0);
+
+  let maxAttendance: AnnualReport["training"]["maxAttendance"] = null;
+  for (const s of statSessions) {
+    if (!maxAttendance || s.attendances.length > maxAttendance.count) {
+      maxAttendance = { count: s.attendances.length, date: fmtDate(s.date) };
+    }
+  }
+
+  const monthlyAverage: AnnualReport["training"]["monthlyAverage"] = [];
+  for (let m = 1; m <= 12; m++) {
+    const key = `${year}-${String(m).padStart(2, "0")}`;
+    const list = statSessions.filter((s) => fmtDate(s.date).startsWith(key));
+    if (list.length === 0) continue;
+    const avg = list.reduce((sum, s) => sum + s.attendances.length, 0) / list.length;
+    monthlyAverage.push({ date: key, label: `${m}월`, count: Math.round(avg * 10) / 10 });
+  }
+
+  const points = new Map<string, { name: string; value: number }>();
+  for (const s of sessions) {
+    for (const a of s.attendances) {
+      const entry = points.get(a.memberId) ?? { name: a.member.name, value: 0 };
+      entry.value += a.points;
+      points.set(a.memberId, entry);
+    }
+  }
+  const pointsTop = topNWithTies(
+    Array.from(points.entries())
+      .map(([memberId, v]) => ({ memberId, ...v }))
+      .filter((r) => r.value > 0)
+      .sort((a, b) => b.value - a.value),
+    10
+  ).map((r) => ({ memberId: r.memberId, name: r.name, points: r.value, rank: r.rank }));
+
+  // 대회 — 이미 열렸고 참가자가 적힌 것만
+  const races = (await getCompetitionRaces(year)).filter(
+    (r) => r.startDate <= todayKey && !r.isPending && r.participants.length > 0
+  );
+  const athletes = new Map<string, { name: string; value: number }>();
+  const categories = new Map<string, { raceCount: number; participants: number }>();
+  for (const r of races) {
+    const c = categories.get(r.category) ?? { raceCount: 0, participants: 0 };
+    c.raceCount += 1;
+    c.participants += r.participants.length;
+    categories.set(r.category, c);
+    for (const p of r.participants) {
+      const key = p.memberId ?? p.name.toLowerCase();
+      const entry = athletes.get(key) ?? { name: p.name, value: 0 };
+      entry.value += 1;
+      athletes.set(key, entry);
+    }
+  }
+  const topAthletes = topNWithTies(
+    Array.from(athletes.values()).sort((a, b) => b.value - a.value),
+    5
+  ).map((r) => ({ name: maskName(r.name), count: r.value, rank: r.rank }));
+
+  const nextRaces = await getCompetitionRaces(year + 1);
+
+  return {
+    year,
+    generatedAt: todayKey.replace(/-/g, "."),
+    isPartial: todayKey < `${year}-12-31`,
+    training: {
+      sessionCount: statSessions.length,
+      totalAttendance,
+      averageAttendance: statSessions.length > 0 ? totalAttendance / statSessions.length : 0,
+      attendeeCount: new Set(statSessions.flatMap((s) => s.attendances.map((a) => a.memberId))).size,
+      maxAttendance,
+      monthlyAverage,
+    },
+    pointsTop,
+    races: {
+      raceCount: races.length,
+      totalParticipants: races.reduce((sum, r) => sum + r.participants.length, 0),
+      athleteCount: athletes.size,
+      byCategory: Array.from(categories.entries())
+        .map(([category, v]) => ({ category, ...v }))
+        .sort((a, b) => b.participants - a.participants),
+      topAthletes,
+      topRaces: [...races]
+        .sort((a, b) => b.participants.length - a.participants.length)
+        .slice(0, 5)
+        .map((r) => ({
+          id: r.id,
+          raceName: r.raceName,
+          category: r.category,
+          dateLabel: r.dateLabel,
+          courseDetail: r.courseDetail,
+          participantCount: r.participants.length,
+        })),
+    },
+    next: {
+      year: year + 1,
+      raceCount: nextRaces.length,
+      totalParticipants: nextRaces.reduce((sum, r) => sum + (r.isPending ? 0 : r.participants.length), 0),
+    },
+  };
+}
