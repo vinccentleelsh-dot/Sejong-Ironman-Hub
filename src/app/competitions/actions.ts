@@ -92,11 +92,12 @@ export async function deleteRaceAction(formData: FormData) {
 }
 
 function parseNames(raw: string | null): string[] {
-  if (!raw || raw.includes("입력 예정") || raw.includes("미정")) return [];
+  if (!raw) return [];
+  const isPlaceholder = (n: string) => n === "미정" || /^미정\s/.test(n) || /^참가자\s*미정/.test(n) || n.includes("입력 예정");
   return raw
     .split(",")
     .map((n) => n.trim())
-    .filter(Boolean);
+    .filter((n) => n && !isPlaceholder(n));
 }
 
 export async function joinRaceAction(formData: FormData) {

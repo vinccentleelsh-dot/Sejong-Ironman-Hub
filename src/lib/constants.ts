@@ -30,6 +30,9 @@ export const CATEGORY_OPTIONS = Object.entries(CATEGORY_LABELS) as Array<[Sessio
 // 공식대회(클럽 단체대회)는 2026년까지 공식행사로 입력해 출석 통계에 들어갔으므로 여기에 포함한다.
 export const ATTENDANCE_STAT_CATEGORIES: SessionCategory[] = ["REGULAR", "OFFICIAL_EVENT", "OFFICIAL_COMPETITION"];
 
+// 화면에 쓰는 참석 통계 기준 이름 — ATTENDANCE_STAT_CATEGORIES와 같이 바꿀 것
+export const STAT_LABEL = "정기훈련·공식행사·공식대회";
+
 export const DISCIPLINE_OPTIONS = [
   { value: "SWIM", label: "수영" },
   { value: "BIKE", label: "사이클" },

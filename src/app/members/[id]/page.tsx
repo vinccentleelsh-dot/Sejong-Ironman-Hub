@@ -93,7 +93,7 @@ export default async function MemberProfilePage({ params }: { params: Promise<{ 
         <div className="flex flex-wrap gap-3">
           <StatCard label={`${year}년 세철포인트`} value={fmtNum(profile.yearPoints)} unit="점" />
           <StatCard label="전체 순위" value={`${profile.yearRank}`} unit={`/ ${profile.totalActiveMembers}명`} />
-          <StatCard label="참석 횟수 (정기훈련·공식행사)" value={fmtNum(profile.yearAttendanceCount)} unit="회" />
+          <StatCard label="참석 횟수 (정기훈련·공식행사·공식대회)" value={fmtNum(profile.yearAttendanceCount)} unit="회" />
         </div>
 
         <div className="bg-paper-raised border border-line rounded-sm p-4 shadow-[0_1px_2px_rgba(20,34,32,.06),0_8px_24px_-12px_rgba(20,34,32,.12)]">

@@ -15,6 +15,15 @@ import {
 import { DISCIPLINE_OPTIONS, MEMBERSHIP_STATUS_LABELS } from "@/lib/constants";
 import { RACE_CATEGORY_COLOR } from "@/lib/competitions-shared";
 import { nowKst } from "@/lib/now";
+import {
+  getMemberYearSummary,
+  getRetention,
+  getPlaceStats,
+  getLeaderStats,
+  getStatusAttendance,
+  getRaceTogether,
+  getRaceChanges,
+} from "@/lib/analytics-extra";
 
 export const dynamic = "force-dynamic";
 
@@ -88,6 +97,20 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
     getRaceReadiness(year, today),
   ]);
 
+  const [summary, retention, places, leaders, statuses, together, changes] = await Promise.all([
+    getMemberYearSummary(year, today),
+    getRetention(year, today),
+    getPlaceStats(year, today),
+    getLeaderStats(year, today),
+    getStatusAttendance(year, today),
+    getRaceTogether(year, today),
+    getRaceChanges(year),
+  ]);
+  const streakTop = summary.rows
+    .filter((r) => r.longestStreak > 0)
+    .sort((a, b) => b.longestStreak - a.longestStreak || b.attendance - a.attendance)
+    .slice(0, 10);
+
   // 히트맵 강도 기준 — 그 해 월×종목 칸 중 최대 세션수
   const matrixMax = Math.max(1, ...matrix.flatMap((m) => m.stats.disciplines.map((d) => d.sessionCount)));
   const disciplinesInYear = DISCIPLINE_OPTIONS.filter((d) =>
@@ -105,12 +128,25 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
               </Link>
             </p>
             <h1 className="font-display text-2xl text-ink">분석</h1>
-            <p className="text-sm text-ink-soft mt-1">참석 통계는 정기훈련·공식행사 기준이에요 (대회 참가는 제외).</p>
+            <p className="text-sm text-ink-soft mt-1">참석 통계는 정기훈련·공식행사·공식대회 기준이에요 (대회 참가는 제외).</p>
           </div>
           <Link href="/" className="text-sm font-medium text-accent hover:underline">
             ← 대시보드
           </Link>
         </header>
+
+        <Link
+          href={`/analytics/members?year=${year}`}
+          className={`${CARD} flex items-center justify-between gap-3 hover:border-ink`}
+        >
+          <span>
+            <span className="block text-ink font-medium">{year}년 회원별 요약표</span>
+            <span className="block text-xs text-ink-faint mt-0.5">
+              한 사람당 포인트·참석·연속 출석·거리·대회 횟수를 한 줄로. 엑셀용 파일로 받을 수 있어요.
+            </span>
+          </span>
+          <span className="text-accent text-sm font-medium shrink-0">열기 →</span>
+        </Link>
 
         {/* ① 이탈 위험 */}
         <Section
@@ -164,11 +200,11 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
         {/* ② 신입회원 정착도 */}
         <Section
           title="신입회원 정착도"
-          note={`회원 관리에서 '신입회원'으로 지정된 사람의 가입 후 첫 ${NEWCOMER_WINDOW_DAYS}일 참석 횟수예요.`}
+          note={`최근 1년 안에 들어온 사람의 가입 후 첫 ${NEWCOMER_WINDOW_DAYS}일 참석 횟수예요. 가입일이 없으면 첫 참석일로 봐요.`}
         >
           {newcomers.length === 0 ? (
             <p className="text-sm text-ink-faint">
-              신입회원으로 지정된 사람이 없어요 — 훈련계획 페이지의 회원 관리에서 신입회원으로 바꾸면 여기 나타나요.
+              최근 1년 안에 새로 온 사람이 없어요.
             </p>
           ) : (
             <div className="overflow-x-auto">
@@ -343,7 +379,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
         {/* ⑤ 대회 전 준비도 */}
         <Section
           title={`${year}년 대회 전 훈련 준비도`}
-          note={`이미 열린 대회의 참가자가 대회 전 ${READINESS_WINDOW_DAYS / 7}주 동안 정기훈련·공식행사에 몇 번 나왔는지예요. 회원 명단과 이름이 매칭된 참가자만 셉니다.`}
+          note={`이미 열린 대회의 참가자가 대회 전 ${READINESS_WINDOW_DAYS / 7}주 동안 정기훈련·공식행사·공식대회에 몇 번 나왔는지예요. 회원 명단과 이름이 매칭된 참가자만 셉니다.`}
         >
           {readiness.length === 0 ? (
             <p className="text-sm text-ink-faint">이 연도에 집계할 수 있는 대회가 없어요.</p>
@@ -386,6 +422,215 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
                   </li>
                 );
               })}
+            </ul>
+          )}
+        </Section>
+
+        {/* ⑥ 회원 유지 */}
+        <Section title={`회원 유지 · ${year - 1}년 → ${year}년`} note="훈련에 한 번 이상 참석한 사람 기준이에요.">
+          {!retention.hasPrev ? (
+            <p className="text-sm text-ink-faint">{year - 1}년 기록이 없어 비교할 수 없어요.</p>
+          ) : (
+            <>
+              <p className="text-sm text-ink">
+                {year - 1}년에 나온 <b className={NUM}>{retention.prevCount}명</b> 중{" "}
+                <b className={`text-accent ${NUM}`}>{retention.retained}명</b>이 {year}년에도 나왔어요 (
+                <span className={NUM}>{fmt(retention.retentionRate * 100)}%</span>).
+              </p>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3 text-center">
+                {[
+                  ["계속 나온 사람", retention.retained],
+                  ["새로 온 사람", retention.newcomers.length],
+                  ["다시 온 사람", retention.returned.length],
+                  ["안 나온 사람", retention.lost.length],
+                ].map(([label, value]) => (
+                  <div key={label} className="bg-paper rounded-sm px-2 py-2">
+                    <b className={`block text-xl text-ink ${NUM}`}>{value}</b>
+                    <span className="text-[11px] text-ink-faint">{label}</span>
+                  </div>
+                ))}
+              </div>
+              {retention.newcomers.length > 0 && (
+                <p className="text-sm text-ink-soft mt-3">
+                  <span className="text-ink-faint text-xs block mb-0.5">{year}년에 새로 온 사람 (참석 횟수)</span>
+                  {retention.newcomers.map((r, i) => (
+                    <span key={r.memberId}>
+                      {i > 0 && ", "}
+                      <MemberLink id={r.memberId} name={r.name} /> <span className={NUM}>{r.count}</span>
+                    </span>
+                  ))}
+                </p>
+              )}
+              {retention.lost.length > 0 && (
+                <p className="text-sm text-ink-soft mt-3">
+                  <span className="text-ink-faint text-xs block mb-0.5">
+                    {year - 1}년에 나왔지만 {year}년에 안 나온 사람 ({year - 1}년 참석 횟수)
+                  </span>
+                  {retention.lost.map((r, i) => (
+                    <span key={r.memberId}>
+                      {i > 0 && ", "}
+                      <MemberLink id={r.memberId} name={r.name} /> <span className={NUM}>{r.prevCount}</span>
+                      {!r.isActive && <span className="text-[10px] text-ink-faint"> 탈퇴</span>}
+                    </span>
+                  ))}
+                </p>
+              )}
+            </>
+          )}
+        </Section>
+
+        {/* ⑦ 연속 출석 */}
+        <Section title={`연속 출석 TOP10 · ${year}년`} note={`빠지지 않고 이어서 나온 훈련일 수예요. ${year}년 훈련일은 ${summary.sessionDays}일.`}>
+          {streakTop.length === 0 ? (
+            <p className="text-sm text-ink-faint">참석 기록이 없어요.</p>
+          ) : (
+            <table className="w-full text-sm border-collapse">
+              <thead>
+                <tr className="border-b border-line-strong text-left">
+                  <th className={TH}>이름</th>
+                  <th className={`${TH} text-right`}>최장 연속</th>
+                  <th className={`${TH} text-right`}>참석</th>
+                  <th className={`${TH} text-right`}>참석률</th>
+                </tr>
+              </thead>
+              <tbody>
+                {streakTop.map((r) => (
+                  <tr key={r.memberId} className="border-b border-line">
+                    <td className="px-2 py-1.5">
+                      <MemberLink id={r.memberId} name={r.name} />
+                    </td>
+                    <td className={`px-2 py-1.5 text-right text-ink font-medium ${NUM}`}>{r.longestStreak}일</td>
+                    <td className={`px-2 py-1.5 text-right text-ink-soft ${NUM}`}>{r.attendance}회</td>
+                    <td className={`px-2 py-1.5 text-right text-ink-soft ${NUM}`}>{fmt(r.attendanceRate * 100)}%</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </Section>
+
+        {/* ⑧ 장소별 참석 */}
+        <Section title={`장소별 참석 · ${year}년`} note="훈련 설명에 적힌 장소 이름으로 묶었어요. 한 훈련에 장소가 둘이면 양쪽에 세요.">
+          {places.length === 0 ? (
+            <p className="text-sm text-ink-faint">장소를 알 수 있는 훈련이 없어요.</p>
+          ) : (
+            <table className="w-full text-sm border-collapse">
+              <thead>
+                <tr className="border-b border-line-strong text-left">
+                  <th className={TH}>장소</th>
+                  <th className={`${TH} text-right`}>횟수</th>
+                  <th className={`${TH} text-right`}>평균 참석</th>
+                  <th className={`${TH} text-right`}>최다</th>
+                  <th className={TH}>마지막</th>
+                </tr>
+              </thead>
+              <tbody>
+                {places.map((r) => (
+                  <tr key={r.place} className="border-b border-line">
+                    <td className="px-2 py-1.5 text-ink">{r.place}</td>
+                    <td className={`px-2 py-1.5 text-right text-ink-soft ${NUM}`}>{r.sessions}회</td>
+                    <td className={`px-2 py-1.5 text-right text-ink font-medium ${NUM}`}>{fmt(r.average, 1)}명</td>
+                    <td className={`px-2 py-1.5 text-right text-ink-soft ${NUM}`}>{r.max}명</td>
+                    <td className={`px-2 py-1.5 text-ink-faint ${NUM}`}>{r.last}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </Section>
+
+        {/* ⑨ 훈련담당별 */}
+        <Section title={`훈련담당별 · ${year}년`} note="훈련 계획의 훈련담당 칸 기준이에요. 평균 참석은 이미 열린 훈련만 세요.">
+          {leaders.length === 0 ? (
+            <p className="text-sm text-ink-faint">{year}년 훈련에는 훈련담당이 입력돼 있지 않아요.</p>
+          ) : (
+            <table className="w-full text-sm border-collapse">
+              <thead>
+                <tr className="border-b border-line-strong text-left">
+                  <th className={TH}>훈련담당</th>
+                  <th className={`${TH} text-right`}>담당 횟수</th>
+                  <th className={`${TH} text-right`}>열린 훈련</th>
+                  <th className={`${TH} text-right`}>평균 참석</th>
+                </tr>
+              </thead>
+              <tbody>
+                {leaders.map((r) => (
+                  <tr key={r.name} className="border-b border-line">
+                    <td className="px-2 py-1.5 text-ink">{r.name}</td>
+                    <td className={`px-2 py-1.5 text-right text-ink-soft ${NUM}`}>{r.planned}회</td>
+                    <td className={`px-2 py-1.5 text-right text-ink-soft ${NUM}`}>{r.held}회</td>
+                    <td className={`px-2 py-1.5 text-right text-ink font-medium ${NUM}`}>
+                      {r.average === null ? "—" : `${fmt(r.average, 1)}명`}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </Section>
+
+        {/* ⑩ 회원 등급별 */}
+        <Section title={`회원 등급별 참석 · ${year}년`} note="지금 활동 중인 회원을 현재 등급으로 나눴어요.">
+          <table className="w-full text-sm border-collapse">
+            <thead>
+              <tr className="border-b border-line-strong text-left">
+                <th className={TH}>등급</th>
+                <th className={`${TH} text-right`}>회원</th>
+                <th className={`${TH} text-right`}>한 번 이상 참석</th>
+                <th className={`${TH} text-right`}>1인당 참석</th>
+              </tr>
+            </thead>
+            <tbody>
+              {statuses.map((r) => (
+                <tr key={r.status} className="border-b border-line">
+                  <td className="px-2 py-1.5 text-ink">{(MEMBERSHIP_STATUS_LABELS as Record<string, string>)[r.status] ?? r.status}</td>
+                  <td className={`px-2 py-1.5 text-right text-ink-soft ${NUM}`}>{r.members}명</td>
+                  <td className={`px-2 py-1.5 text-right text-ink-soft ${NUM}`}>{r.attended}명</td>
+                  <td className={`px-2 py-1.5 text-right text-ink font-medium ${NUM}`}>{fmt(r.perMember, 1)}회</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Section>
+
+        {/* ⑪ 대회 동반 참가 */}
+        <Section
+          title={`같이 자주 나간 사람 · ${year}년`}
+          note={`이미 열린 대회 ${together.eventCount}개(코스 ${together.courseCount}개) 기준이에요. 코스가 달라도 같은 대회면 같이 나간 것으로 세요.`}
+        >
+          {together.pairs.length === 0 ? (
+            <p className="text-sm text-ink-faint">두 번 이상 같이 나간 사람이 없어요.</p>
+          ) : (
+            <ul className="flex flex-col gap-1">
+              {together.pairs.map((r) => (
+                <li key={`${r.a}|${r.b}`} className="flex items-center justify-between text-sm border-b border-line py-1.5 px-2">
+                  <span className="text-ink">
+                    {r.a} · {r.b}
+                  </span>
+                  <span className={`text-ink font-medium ${NUM}`}>{r.count}개 대회</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Section>
+
+        {/* ⑫ 대회 신청·취소 */}
+        <Section title={`대회 신청·취소 · ${year}년 대회`} note="대회 계획에서 참가·참가 취소 버튼을 누른 횟수예요 (2026년 9월부터 기록).">
+          <p className="text-sm text-ink">
+            참가 <b className={NUM}>{changes.joins}회</b> · 취소 <b className={NUM}>{changes.leaves}회</b>
+          </p>
+          {changes.races.length > 0 && (
+            <ul className="flex flex-col gap-1 mt-2">
+              {changes.races.map((r) => (
+                <li key={`${r.date}|${r.raceName}`} className="flex items-center justify-between gap-3 text-sm border-b border-line py-1.5 px-2">
+                  <span className="text-ink min-w-0">
+                    {r.raceName} <span className={`text-xs text-ink-faint ${NUM}`}>{r.date}</span>
+                  </span>
+                  <span className={`text-ink-soft shrink-0 ${NUM}`}>
+                    참가 {r.joins} · 취소 {r.leaves}
+                  </span>
+                </li>
+              ))}
             </ul>
           )}
         </Section>

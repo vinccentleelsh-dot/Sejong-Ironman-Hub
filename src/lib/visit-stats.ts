@@ -106,3 +106,49 @@ export async function getVisitStats(): Promise<VisitStats> {
     monthly,
   };
 }
+
+// 화면별·시간대별 방문 (2026.12 추가). 회원·코스 상세처럼 주소 끝이 사람마다 다른 화면은 하나로 묶는다.
+export type VisitBreakdown = {
+  since: string | null;
+  paths: Array<{ path: string; views: number; visitors: number }>;
+  hours: Array<{ hour: number; views: number }>; // 한국 시간 0~23시
+  days: Array<{ date: string; views: number; visitors: number }>; // 전체 기간, 오래된 순
+};
+
+function groupPath(path: string) {
+  const clean = path.split("?")[0].replace(/\/$/, "") || "/";
+  const parts = clean.split("/");
+  if (parts[1] === "members" && parts[2] && !["monthly", "mileage", "race-participation"].includes(parts[2])) return "/members/(개인 페이지)";
+  if (parts[1] === "courses" && parts[2] && parts[2] !== "new") return "/courses/(코스 상세)";
+  return clean;
+}
+
+export async function getVisitBreakdown(): Promise<VisitBreakdown> {
+  const rows = await prisma.visitLog.findMany({ select: { path: true, visitorId: true, dateKey: true, createdAt: true } });
+  const paths = new Map<string, { views: number; visitors: Set<string> }>();
+  const days = new Map<string, { views: number; visitors: Set<string> }>();
+  const hours = Array.from({ length: 24 }, (_, hour) => ({ hour, views: 0 }));
+  for (const r of rows) {
+    const key = groupPath(r.path);
+    const p = paths.get(key) ?? { views: 0, visitors: new Set<string>() };
+    p.views += 1;
+    p.visitors.add(r.visitorId);
+    paths.set(key, p);
+    const d = days.get(r.dateKey) ?? { views: 0, visitors: new Set<string>() };
+    d.views += 1;
+    d.visitors.add(r.visitorId);
+    days.set(r.dateKey, d);
+    hours[(r.createdAt.getUTCHours() + 9) % 24].views += 1;
+  }
+  const dayList = Array.from(days.entries())
+    .map(([date, v]) => ({ date, views: v.views, visitors: v.visitors.size }))
+    .sort((a, b) => a.date.localeCompare(b.date));
+  return {
+    since: dayList[0]?.date ?? null,
+    paths: Array.from(paths.entries())
+      .map(([path, v]) => ({ path, views: v.views, visitors: v.visitors.size }))
+      .sort((a, b) => b.views - a.views),
+    hours,
+    days: dayList,
+  };
+}

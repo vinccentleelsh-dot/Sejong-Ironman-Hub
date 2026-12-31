@@ -80,7 +80,7 @@ export default function DisciplineStatsPanel({ stats }: { stats: DisciplineStats
       </div>
 
       <p className="text-xs text-ink-faint mt-2">
-        * 정기훈련·공식행사만 집계. 런+수영 같은 복합 세션은 포함된 종목마다 각각 셉니다 (그래서 종목별 합계가
+        * 정기훈련·공식행사·공식대회만 집계. 런+수영 같은 복합 세션은 포함된 종목마다 각각 셉니다 (그래서 종목별 합계가
         전체 참석자 수보다 클 수 있어요). 실인원은 그 종목에 한 번이라도 참가한 사람 수(중복 제외)입니다.
         {stats.unclassifiedSessionCount > 0 &&
           ` 종목이 입력 안 된 세션 ${stats.unclassifiedSessionCount}개(참석 ${stats.unclassifiedAttendance}명)는 제외했습니다.`}

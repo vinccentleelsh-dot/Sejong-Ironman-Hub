@@ -24,12 +24,12 @@ export async function GET() {
     m.name,
     m.isActive ? "활성" : "탈퇴",
     m.attendances.reduce((sum, a) => sum + a.points, 0), // 전체 카테고리(대회 포함)
-    m.attendances.filter((a) => isStatCategory(a.session.category)).length, // 정기훈련·공식행사만
+    m.attendances.filter((a) => isStatCategory(a.session.category)).length, // 정기훈련·공식행사·공식대회만
     m.joinedAt ? m.joinedAt.toISOString().slice(0, 10) : "",
     m.leftAt ? m.leftAt.toISOString().slice(0, 10) : "",
   ]);
 
-  const csv = toCsv(["이름", "상태", "누적 세철포인트", "참석 횟수(정기훈련·공식행사, 연인원)", "가입일", "탈퇴일"], rows);
+  const csv = toCsv(["이름", "상태", "누적 세철포인트", "참석 횟수(정기훈련·공식행사·공식대회, 연인원)", "가입일", "탈퇴일"], rows);
   const filename = `sejong-triathlon-members-${new Date().toISOString().slice(0, 10)}.csv`;
 
   return new NextResponse(csv, {

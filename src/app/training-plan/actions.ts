@@ -41,7 +41,8 @@ async function syncAttendance(sessionId: string, formData: FormData) {
   }
 
   for (const memberId of memberIds) {
-    const points = num(formData, `points_${memberId}`) || 3; // 폴백 — 사람별 입력칸 값이 없으면 3점
+    const rawPoints = String(formData.get(`points_${memberId}`) ?? "").trim();
+    const points = rawPoints === "" ? 3 : num(formData, `points_${memberId}`); // 칸이 비었을 때만 3점 — 0점은 그대로 저장
     await prisma.attendanceRecord.upsert({
       where: { memberId_sessionId: { memberId, sessionId } },
       update: { points },

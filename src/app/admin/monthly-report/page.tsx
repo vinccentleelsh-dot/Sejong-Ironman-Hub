@@ -4,6 +4,7 @@ import { isAdmin } from "@/lib/auth";
 import { getMonthlyReport, getAnnualReport } from "@/lib/monthly-report";
 import AnnualReport from "./AnnualReport";
 import { CARD, Badge, CategoryTag, StatTile, RANK_MEDAL } from "./report-ui";
+import { nowKst } from "@/lib/now";
 import PrintButton from "./PrintButton";
 import WeeklyBarChart from "./WeeklyBarChart";
 
@@ -16,7 +17,7 @@ export default async function AdminMonthlyReportPage({
 }) {
   if (!(await isAdmin())) redirect("/admin/login?redirectTo=/admin/monthly-report");
 
-  const now = new Date();
+  const now = nowKst();
   const defaultYear = now.getUTCMonth() === 0 ? now.getUTCFullYear() - 1 : now.getUTCFullYear();
   const defaultMonth = now.getUTCMonth() === 0 ? 12 : now.getUTCMonth(); // 지난달(전월) 기본값
 
@@ -234,7 +235,7 @@ export default async function AdminMonthlyReportPage({
         )}
 
         <p className="print:hidden text-xs text-ink-faint">
-          * 참가자 이름은 공유용 출력물이라 실명 대신 마스킹해서 표시돼요(예: 김●●). 인쇄 대화상자에서
+          * 대회 참가자 이름은 공유용 출력물이라 가려서 표시돼요(예: 김●●). 세철포인트·출석 순위는 실명이에요. 인쇄 대화상자에서
           "PDF로 저장"을 선택하면 예전 PDF와 같은 방식으로 파일로 받을 수 있어요.
         </p>
       </div>

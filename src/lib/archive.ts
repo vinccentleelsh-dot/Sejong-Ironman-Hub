@@ -76,7 +76,7 @@ export async function getYearSummary(year: number, today: Date = nowKst()): Prom
     include: { attendances: { include: { member: true } } },
     orderBy: { date: "asc" },
   });
-  const sessions = allSessions.filter((s) => isStatCategory(s.category));
+  const sessions = allSessions.filter((s) => isStatCategory(s.category) && s.attendances.length > 0);
 
   const totalAttendance = sessions.reduce((sum, s) => sum + s.attendances.length, 0);
   const averageAttendance = sessions.length > 0 ? totalAttendance / sessions.length : 0;
@@ -165,7 +165,8 @@ export async function getMonthSummary(
   const sessions = allSessions.filter((s) => isStatCategory(s.category));
 
   const totalAttendance = sessions.reduce((sum, s) => sum + s.attendances.length, 0);
-  const averageAttendance = sessions.length > 0 ? totalAttendance / sessions.length : 0;
+  const counted = sessions.filter((s) => s.attendances.length > 0);
+  const averageAttendance = counted.length > 0 ? totalAttendance / counted.length : 0;
 
   const attendanceCount = new Map<string, { name: string; count: number }>();
   for (const s of sessions) {
@@ -197,7 +198,7 @@ export async function getMonthSummary(
   return {
     year,
     month,
-    sessionCount: sessions.length,
+    sessionCount: counted.length,
     totalAttendance,
     averageAttendance,
     attendanceLeaderboard,

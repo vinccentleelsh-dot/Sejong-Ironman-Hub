@@ -5,7 +5,7 @@ import { getCompetitionRaces } from "@/lib/competitions";
 import { nowKst } from "@/lib/now";
 import type { MembershipStatus } from "@/generated/prisma/client";
 
-// 분석 페이지(/analytics)용 집계 모음. 모든 "참석"은 대시보드와 같은 기준 — 정기훈련·공식행사의
+// 분석 페이지(/analytics)용 집계 모음. 모든 "참석"은 대시보드와 같은 기준 — 정기훈련·공식행사·공식대회의
 // 출석 기록만 센다 (대회 참가는 세철포인트에만 반영, ATTENDANCE_STAT_CATEGORIES 참고).
 // 아직 안 열린 미래 세션은 항상 제외한다.
 //
@@ -22,11 +22,13 @@ function daysBetween(later: Date, earlier: Date) {
 }
 
 async function loadPastStatSessions(today: Date) {
-  return prisma.trainingSession.findMany({
+  const list = await prisma.trainingSession.findMany({
     where: { date: { lte: today }, category: { in: ATTENDANCE_STAT_CATEGORIES } },
     select: { id: true, date: true, disciplines: true, attendances: { select: { memberId: true } } },
     orderBy: { date: "asc" },
   });
+  // 출석이 입력되지 않은 훈련은 평균을 깎으므로 뺀다
+  return list.filter((s) => s.attendances.length > 0);
 }
 
 type PastSession = Awaited<ReturnType<typeof loadPastStatSessions>>[number];
@@ -105,8 +107,9 @@ export async function getChurnRisk(today: Date = nowKst(), thresholdDays = 28): 
 }
 
 // ─────────────────────────────────────────────────────────────
-// ② 신입회원 정착도 — 회원 관리에서 "신입회원"으로 지정된 사람의 가입 후 첫 90일 참석 횟수.
-// 가입일(joinedAt)이 없으면 첫 참석일을 가입일로 본다 (둘 다 없으면 회원 등록일).
+// ② 신입회원 정착도 — 최근 1년 안에 들어온 사람의 가입 후 첫 90일 참석 횟수.
+// "신입회원" 등급이거나, 가입일(없으면 첫 참석일)이 최근 1년 안인 활동 회원이 대상.
+// 첫 참석일로 추정할 때, 허브 기록이 시작된 직후(첫 90일) 참석자는 기존 회원일 수 있어 뺀다.
 // ─────────────────────────────────────────────────────────────
 
 export type NewcomerRow = {
@@ -121,35 +124,48 @@ export type NewcomerRow = {
 };
 
 export const NEWCOMER_WINDOW_DAYS = 90;
+const NEWCOMER_LOOKBACK_DAYS = 365;
 
 export async function getNewcomerSettlement(today: Date = nowKst()): Promise<NewcomerRow[]> {
   const [members, sessions] = await Promise.all([
     prisma.member.findMany({
-      where: { membershipStatus: "NEW" },
-      select: { id: true, name: true, joinedAt: true, createdAt: true },
+      where: { isActive: true },
+      select: { id: true, name: true, joinedAt: true, membershipStatus: true },
     }),
     loadPastStatSessions(today),
   ]);
   const datesByMember = attendanceDatesByMember(sessions);
+  const todayKey = isoDate(today);
+  const addDays = (key: string, days: number) => isoDate(new Date(Date.parse(key) + days * DAY_MS));
+  const lookbackKey = addDays(todayKey, -NEWCOMER_LOOKBACK_DAYS);
+  const dataStartKey = sessions.length > 0 ? isoDate(sessions[0].date) : todayKey;
+  const reliableFromKey = addDays(dataStartKey, NEWCOMER_WINDOW_DAYS);
 
-  return members
-    .map((m) => {
-      const dates = datesByMember.get(m.id) ?? [];
-      const joinedFromAttendance = !m.joinedAt && dates.length > 0;
-      const joined = m.joinedAt ?? dates[0] ?? m.createdAt;
-      const windowEnd = new Date(joined.getTime() + NEWCOMER_WINDOW_DAYS * DAY_MS);
-      return {
-        memberId: m.id,
-        name: m.name,
-        joined: isoDate(joined),
-        joinedFromAttendance,
-        daysSinceJoin: Math.max(daysBetween(today, joined), 0),
-        first90Count: dates.filter((d) => d >= joined && d < windowEnd).length,
-        totalCount: dates.filter((d) => d >= joined).length,
-        lastAttended: dates.length > 0 ? isoDate(dates[dates.length - 1]) : null,
-      };
-    })
-    .sort((a, b) => (a.joined < b.joined ? 1 : -1));
+  const rows: NewcomerRow[] = [];
+  for (const m of members) {
+    // 날짜만 비교한다 (가입 시각이 붙어 있으면 가입 당일 참석이 빠지던 문제)
+    const dates = (datesByMember.get(m.id) ?? []).map(isoDate);
+    // 가입일은 회원을 허브에 등록한 날이 들어가 있는 경우가 있어, 그보다 먼저 참석했으면 첫 참석일을 쓴다
+    const recorded = m.joinedAt ? isoDate(m.joinedAt) : null;
+    const joinedFromAttendance = dates.length > 0 && (!recorded || dates[0] < recorded);
+    const joined = joinedFromAttendance ? dates[0] : recorded;
+    if (!joined) continue;
+    const isNewStatus = m.membershipStatus === "NEW";
+    const recent = joined >= lookbackKey && (!joinedFromAttendance || joined >= reliableFromKey);
+    if (!isNewStatus && !recent) continue;
+    const windowEnd = addDays(joined, NEWCOMER_WINDOW_DAYS);
+    rows.push({
+      memberId: m.id,
+      name: m.name,
+      joined,
+      joinedFromAttendance,
+      daysSinceJoin: Math.max(daysBetween(new Date(todayKey), new Date(joined)), 0),
+      first90Count: dates.filter((d) => d >= joined && d < windowEnd).length,
+      totalCount: dates.filter((d) => d >= joined).length,
+      lastAttended: dates.length > 0 ? dates[dates.length - 1] : null,
+    });
+  }
+  return rows.sort((a, b) => (a.joined < b.joined ? 1 : -1));
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -220,7 +236,7 @@ export async function getMonthlyDisciplineMatrix(year: number, today: Date = now
 
 // ─────────────────────────────────────────────────────────────
 // ⑤ 대회 전 훈련 준비도 — 이미 열린 대회의 참가자(회원 명단과 매칭된 사람)가 대회 전 8주 동안
-// 정기훈련·공식행사에 몇 번 나왔는지. 같은 대회의 거리별 부문(풀/하프 등)은 한 대회로 묶는다.
+// 정기훈련·공식행사·공식대회에 몇 번 나왔는지. 같은 대회의 거리별 부문(풀/하프 등)은 한 대회로 묶는다.
 // ─────────────────────────────────────────────────────────────
 
 export const READINESS_WINDOW_DAYS = 56;

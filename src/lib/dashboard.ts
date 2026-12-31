@@ -67,7 +67,11 @@ export async function getDashboardStats(now: Date = nowKst()): Promise<Dashboard
   });
 
   // 참석인원 통계용 — 정기훈련/공식행사만
-  const sessions = allSessions.filter((s) => isStatCategory(s.category));
+  const statSessions = allSessions.filter((s) => isStatCategory(s.category));
+  // 출석이 입력되지 않은 훈련은 0명으로 세면 평균이 깎이므로 뺀다
+  const sessions = statSessions.filter((s) => s.attendances.length > 0);
+  // 공식대회(단체대회) 거리는 대회 계획 쪽에서 세므로 훈련 거리에서는 뺀다 (이중 합산 방지)
+  const kmSessions = statSessions.filter((s) => s.category !== "OFFICIAL_COMPETITION");
 
   const yearTotalAttendance = sessions.reduce((sum, s) => sum + s.attendances.length, 0);
   const yearAverageAttendance = sessions.length > 0 ? yearTotalAttendance / sessions.length : 0;
@@ -136,7 +140,7 @@ export async function getDashboardStats(now: Date = nowKst()): Promise<Dashboard
   let bikeKm = 0;
   let runKm = 0;
   let hasAnyData = false;
-  for (const s of sessions) {
+  for (const s of kmSessions) {
     if (s.swimKm > 0 || s.bikeKm > 0 || s.runKm > 0) hasAnyData = true;
     const n = s.attendances.length;
     swimKm += s.swimKm * n;
@@ -149,7 +153,7 @@ export async function getDashboardStats(now: Date = nowKst()): Promise<Dashboard
   let courseSwimKm = 0;
   let courseBikeKm = 0;
   let courseRunKm = 0;
-  for (const s of sessions) {
+  for (const s of kmSessions) {
     courseSwimKm += s.swimKm;
     courseBikeKm += s.bikeKm;
     courseRunKm += s.runKm;

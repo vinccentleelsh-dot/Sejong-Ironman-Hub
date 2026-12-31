@@ -13,11 +13,12 @@ function parseParticipants(
   memberByLowerName: Map<string, string>
 ): { participants: ParticipantMatch[]; isPending: boolean } {
   if (!raw || raw.trim() === "") return { participants: [], isPending: true };
-  if (raw.includes("입력 예정") || raw.includes("미정")) return { participants: [], isPending: true };
+  const isPlaceholder = (n: string) => n === "미정" || /^미정\s/.test(n) || /^참가자\s*미정/.test(n) || n.includes("입력 예정");
   const names = raw
     .split(",")
     .map((n) => n.trim())
-    .filter(Boolean);
+    .filter((n) => n && !isPlaceholder(n));
+  if (names.length === 0) return { participants: [], isPending: true };
   return {
     participants: names.map((name) => ({ name, memberId: memberByLowerName.get(name.toLowerCase()) ?? null })),
     isPending: false,

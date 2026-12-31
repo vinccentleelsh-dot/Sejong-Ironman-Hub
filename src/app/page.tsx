@@ -221,11 +221,11 @@ export default async function DashboardPage() {
           />
         </div>
         <p className="text-xs text-ink-faint -mt-2">
-          * 참석 통계는 정기훈련·공식행사만 집계 (대회 참가 기록은 세철포인트에만 반영)
+          * 참석 통계는 정기훈련·공식행사·공식대회만 집계 (대회 참가 기록은 세철포인트에만 반영)
         </p>
 
         {/* Row 2 — 일별 참석인원 추이 */}
-        <SectionCard title="일별 참석인원 추이 · 최근 10개 훈련일 (정기훈련·공식행사)">
+        <SectionCard title="일별 참석인원 추이 · 최근 10개 훈련일 (정기훈련·공식행사·공식대회)">
           <DailyTrendChart data={stats.dailyTrend} />
         </SectionCard>
 
@@ -264,7 +264,7 @@ export default async function DashboardPage() {
         </div>
 
         {/* Row 4 — 올해 누적 종목별 거리 */}
-        <SectionCard title="올해 누적 거리 (클럽 전체 · 정기훈련·공식행사)">
+        <SectionCard title="올해 누적 거리 (클럽 전체 · 정기훈련·공식행사·공식대회)">
           {stats.distances.hasAnyData ? (
             <>
               <div className="flex gap-6 font-mono-brand [font-variant-numeric:tabular-nums]">

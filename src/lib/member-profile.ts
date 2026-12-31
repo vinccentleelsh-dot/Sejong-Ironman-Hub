@@ -136,7 +136,7 @@ export async function getMemberProfile(
   let hasAnyData = false;
   for (const a of attendances) {
     const s = a.session;
-    if (!isStatCategory(s.category)) continue;
+    if (!isStatCategory(s.category) || s.category === "OFFICIAL_COMPETITION") continue; // 공식대회 거리는 대회 쪽에서 센다
     if (s.swimKm > 0 || s.bikeKm > 0 || s.runKm > 0) hasAnyData = true;
     // 그날 "참석"했다면(포인트>0인 이 레코드가 존재) 세션의 종목별 거리를 그대로 소화한 것으로 계산
     swimKm += s.swimKm;
