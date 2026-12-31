@@ -4,6 +4,11 @@ import { isAdmin } from "@/lib/auth";
 import { listAvailableYears } from "@/lib/archive";
 import {
   getChurnRisk,
+  LAPSE_DROP_DIVISOR,
+  LAPSE_MIN_DAYS,
+  LAPSE_MIN_PREV,
+  LAPSE_RACE_DAYS,
+  type ChurnRow,
   getNewcomerSettlement,
   getYearOverYear,
   getMonthlyDisciplineMatrix,
@@ -51,6 +56,56 @@ function MemberLink({ id, name }: { id: string; name: string }) {
     <Link href={`/members/${id}`} className="text-ink font-medium hover:text-accent hover:underline">
       {name}
     </Link>
+  );
+}
+
+// 참석이 끊긴 회원 표 — 묶음마다 같은 모양으로 쓴다
+function LapseTable({ heading, hint, rows, showRaces = false }: { heading: string; hint: string; rows: ChurnRow[]; showRaces?: boolean }) {
+  return (
+    <div>
+      {heading && (
+        <p className="text-sm font-medium text-ink">
+          {heading} <span className={`text-ink-faint ${NUM}`}>{rows.length}명</span>
+        </p>
+      )}
+      {hint && <p className="text-xs text-ink-faint mt-0.5">{hint}</p>}
+      {rows.length === 0 ? (
+        <p className="text-sm text-ink-faint mt-2">해당하는 회원이 없어요.</p>
+      ) : (
+        <div className="overflow-x-auto mt-2">
+          <table className="w-full text-sm border-collapse">
+            <thead>
+              <tr className="border-b border-line-strong text-left">
+                <th className={TH}>이름</th>
+                <th className={TH}>구분</th>
+                <th className={TH}>마지막 참석</th>
+                <th className={`${TH} text-right`}>경과</th>
+                <th className={`${TH} text-right`}>앞선 6개월</th>
+                <th className={`${TH} text-right`}>최근 6개월</th>
+                {showRaces && <th className={`${TH} text-right`}>최근 대회</th>}
+                {showRaces && <th className={`${TH} text-right`}>신청 대회</th>}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.memberId} className="border-b border-line">
+                  <td className="px-2 py-1.5 whitespace-nowrap">
+                    <MemberLink id={r.memberId} name={r.name} />
+                  </td>
+                  <td className="px-2 py-1.5 text-xs text-ink-soft whitespace-nowrap">{MEMBERSHIP_STATUS_LABELS[r.status]}</td>
+                  <td className={`px-2 py-1.5 text-ink-soft ${NUM}`}>{r.lastAttended}</td>
+                  <td className={`px-2 py-1.5 text-right text-ink ${NUM}`}>{r.daysSince}일</td>
+                  <td className={`px-2 py-1.5 text-right text-ink-soft ${NUM}`}>{r.prevCount}회</td>
+                  <td className={`px-2 py-1.5 text-right text-ink-soft ${NUM}`}>{r.recentCount}회</td>
+                  {showRaces && <td className={`px-2 py-1.5 text-right text-ink-soft ${NUM}`}>{r.recentRaces}개</td>}
+                  {showRaces && <td className={`px-2 py-1.5 text-right text-ink-soft ${NUM}`}>{r.upcomingRaces}개</td>}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -149,40 +204,33 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
           <span className="text-accent text-sm font-medium shrink-0">열기 →</span>
         </Link>
 
-        {/* ① 이탈 위험 */}
+        {/* ① 참석이 끊긴 회원 */}
         <Section
-          title={`이탈 위험 회원 · ${churn.thresholdDays / 7}주 이상 미참석`}
-          note={`탈퇴회원을 뺀 활동 회원 중, 마지막 참석 후 4주 넘게 안 나온 사람이에요. 최근에 끊긴 사람부터 보여줘요 — 다시 부르기 가장 쉬운 순서. 경과일은 출석이 마지막으로 기록된 세션(${churn.referenceDate ?? "없음"}) 기준이라, 출석 입력이 밀려 있어도 전원이 잡히지 않아요.`}
+          title="참석이 끊긴 회원"
+          note={`꾸준히 나오다가 크게 줄어든 사람만 보여줘요. 기준: 앞선 6개월에 ${LAPSE_MIN_PREV}번 이상 참석 → 최근 6개월은 그 ${LAPSE_DROP_DIVISOR}분의 1 이하 → ${LAPSE_MIN_DAYS / 7}주 넘게 미참석. 원래 가끔 나오는 사람은 넣지 않아요. 경과일은 출석이 마지막으로 기록된 날(${churn.referenceDate ?? "없음"}) 기준이에요.`}
         >
-          {churn.atRisk.length === 0 ? (
-            <p className="text-sm text-ink-faint">해당하는 회원이 없어요.</p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm border-collapse">
-                <thead>
-                  <tr className="border-b border-line-strong text-left">
-                    <th className={TH}>이름</th>
-                    <th className={TH}>구분</th>
-                    <th className={TH}>마지막 참석</th>
-                    <th className={`${TH} text-right`}>경과</th>
-                    <th className={`${TH} text-right`}>최근 6개월</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {churn.atRisk.map((r) => (
-                    <tr key={r.memberId} className="border-b border-line">
-                      <td className="px-2 py-1.5">
-                        <MemberLink id={r.memberId} name={r.name} />
-                      </td>
-                      <td className="px-2 py-1.5 text-xs text-ink-soft">{MEMBERSHIP_STATUS_LABELS[r.status]}</td>
-                      <td className={`px-2 py-1.5 text-ink-soft ${NUM}`}>{r.lastAttended}</td>
-                      <td className={`px-2 py-1.5 text-right text-ink ${NUM}`}>{r.daysSince}일</td>
-                      <td className={`px-2 py-1.5 text-right text-ink-soft ${NUM}`}>{r.recentCount}회</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+          <LapseTable
+            heading="발길이 끊긴 회원"
+            hint={`훈련도 줄고, 최근 ${LAPSE_RACE_DAYS}일 대회 출전과 앞으로 신청한 대회도 없어요.`}
+            rows={churn.lapsed}
+          />
+          <div className="mt-4">
+            <LapseTable
+              heading="훈련만 뜸한 회원"
+              hint="훈련은 줄었지만 최근 대회에 나갔거나 앞으로 대회를 신청했어요."
+              rows={churn.trainingOnly}
+              showRaces
+            />
+          </div>
+          {churn.longAbsent.length > 0 && (
+            <details className="mt-4">
+              <summary className="text-xs text-ink-faint cursor-pointer">
+                최근 1년 동안 참석이 없는 활동 회원 {churn.longAbsent.length}명
+              </summary>
+              <div className="mt-2">
+                <LapseTable heading="" hint="" rows={churn.longAbsent} showRaces />
+              </div>
+            </details>
           )}
           {churn.neverAttended.length > 0 && (
             <details className="mt-3">

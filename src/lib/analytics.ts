@@ -47,9 +47,17 @@ function attendanceDatesByMember(sessions: PastSession[]) {
 }
 
 // ─────────────────────────────────────────────────────────────
-// ① 이탈 위험 회원 — 활동 중(탈퇴회원 제외)인데 마지막 참석이 기준일 수 이상 지난 사람.
-// "최근에 끊긴 사람"이 연락해서 다시 부르기 가장 쉬우므로 경과일이 짧은 순으로 보여준다.
+// ① 참석이 끊긴 회원 — "4주 안 나옴" 한 줄 기준은 활동 회원 대부분이 걸려서 버렸다 (2026.12 결정).
+// 꾸준히 나오던 사람이 크게 줄었을 때만, 그것도 보수적으로 잡는다:
+//   앞선 6개월에 4번 이상 나왔고 → 최근 6개월은 그 4분의 1 이하 → 12주 넘게 안 나옴.
+// 그중 최근 대회에 나갔거나 앞으로 대회를 신청한 사람은 "훈련만 뜸한 회원"으로 따로 둔다.
+// 원래 가끔 나오는 사람은 어디에도 넣지 않는다.
 // ─────────────────────────────────────────────────────────────
+
+export const LAPSE_MIN_PREV = 4; // 앞선 6개월 최소 참석 횟수
+export const LAPSE_DROP_DIVISOR = 4; // 최근 6개월이 앞선 6개월의 1/4 이하
+export const LAPSE_MIN_DAYS = 84; // 마지막 참석 후 12주
+export const LAPSE_RACE_DAYS = 90; // "최근 대회" 범위
 
 export type ChurnRow = {
   memberId: string;
@@ -57,50 +65,88 @@ export type ChurnRow = {
   status: MembershipStatus;
   lastAttended: string | null;
   daysSince: number | null;
-  recentCount: number; // 최근 180일 참석 횟수
-  totalCount: number; // 전체 기간 참석 횟수
+  prevCount: number; // 앞선 6개월(1년 전~6개월 전) 참석 횟수
+  recentCount: number; // 최근 6개월 참석 횟수
+  yearCount: number; // 최근 1년 참석 횟수
+  recentRaces: number; // 최근 90일 출전 대회 수
+  upcomingRaces: number; // 앞으로 신청한 대회 수
 };
 
 export type ChurnRisk = {
-  thresholdDays: number;
   referenceDate: string | null; // 경과일 계산 기준 = 출석이 기록된 가장 최근 세션 날짜
-  atRisk: ChurnRow[];
+  lapsed: ChurnRow[]; // 발길이 끊긴 회원 — 대회도 없음
+  trainingOnly: ChurnRow[]; // 훈련만 뜸한 회원 — 대회는 나감
+  longAbsent: ChurnRow[]; // 최근 1년 참석 0회
   neverAttended: ChurnRow[];
 };
 
-export async function getChurnRisk(today: Date = nowKst(), thresholdDays = 28): Promise<ChurnRisk> {
-  const [members, sessions] = await Promise.all([
+export async function getChurnRisk(today: Date = nowKst()): Promise<ChurnRisk> {
+  const [members, sessions, races] = await Promise.all([
     prisma.member.findMany({ where: { isActive: true }, select: { id: true, name: true, membershipStatus: true } }),
     loadPastStatSessions(today),
+    getCompetitionRaces(),
   ]);
   const datesByMember = attendanceDatesByMember(sessions);
 
   // 경과일은 "오늘"이 아니라 출석이 마지막으로 기록된 세션 날짜 기준으로 잰다 — 운영진이 출석을
-  // 아직 입력 안 한 기간 때문에 전원이 이탈 위험으로 잡히는 걸 막기 위해서.
-  const recorded = sessions.filter((s) => s.attendances.length > 0);
-  const reference = recorded.length > 0 ? recorded[recorded.length - 1].date : null;
-  if (!reference) return { thresholdDays, referenceDate: null, atRisk: [], neverAttended: [] };
-  const recentCutoff = new Date(reference.getTime() - 180 * DAY_MS);
+  // 아직 입력 안 한 기간 때문에 전원이 잡히는 걸 막기 위해서.
+  const reference = sessions.length > 0 ? sessions[sessions.length - 1].date : null;
+  if (!reference) return { referenceDate: null, lapsed: [], trainingOnly: [], longAbsent: [], neverAttended: [] };
+  const halfCutoff = new Date(reference.getTime() - 180 * DAY_MS);
+  const yearCutoff = new Date(reference.getTime() - 365 * DAY_MS);
+
+  // 대회는 같은 날 같은 대회의 코스 여러 개를 한 번으로 센다
+  const todayKey = isoDate(today);
+  const raceFromKey = isoDate(new Date(today.getTime() - LAPSE_RACE_DAYS * DAY_MS));
+  const recentRaces = new Map<string, Set<string>>();
+  const upcomingRaces = new Map<string, Set<string>>();
+  for (const r of races) {
+    const target = r.startDate > todayKey ? upcomingRaces : r.startDate >= raceFromKey ? recentRaces : null;
+    if (!target) continue;
+    for (const p of r.participants) {
+      if (!p.memberId) continue;
+      const set = target.get(p.memberId) ?? new Set<string>();
+      set.add(`${r.startDate}|${r.raceName}`);
+      target.set(p.memberId, set);
+    }
+  }
 
   const rows: ChurnRow[] = members.map((m) => {
     const dates = datesByMember.get(m.id) ?? [];
     const last = dates.length > 0 ? dates[dates.length - 1] : null;
+    const recentCount = dates.filter((d) => d > halfCutoff).length;
+    const yearCount = dates.filter((d) => d > yearCutoff).length;
     return {
       memberId: m.id,
       name: m.name,
       status: m.membershipStatus,
       lastAttended: last ? isoDate(last) : null,
       daysSince: last ? daysBetween(reference, last) : null,
-      recentCount: dates.filter((d) => d >= recentCutoff).length,
-      totalCount: dates.length,
+      prevCount: yearCount - recentCount,
+      recentCount,
+      yearCount,
+      recentRaces: recentRaces.get(m.id)?.size ?? 0,
+      upcomingRaces: upcomingRaces.get(m.id)?.size ?? 0,
     };
   });
 
+  const dropped = rows
+    .filter(
+      (r) =>
+        r.daysSince !== null &&
+        r.daysSince >= LAPSE_MIN_DAYS &&
+        r.prevCount >= LAPSE_MIN_PREV &&
+        r.recentCount <= Math.floor(r.prevCount / LAPSE_DROP_DIVISOR)
+    )
+    .sort((a, b) => (a.daysSince ?? 0) - (b.daysSince ?? 0));
+  const racing = (r: ChurnRow) => r.recentRaces + r.upcomingRaces > 0;
+
   return {
-    thresholdDays,
     referenceDate: isoDate(reference),
-    atRisk: rows
-      .filter((r) => r.daysSince !== null && r.daysSince >= thresholdDays)
+    lapsed: dropped.filter((r) => !racing(r)),
+    trainingOnly: dropped.filter(racing),
+    longAbsent: rows
+      .filter((r) => r.daysSince !== null && r.yearCount === 0)
       .sort((a, b) => (a.daysSince ?? 0) - (b.daysSince ?? 0)),
     neverAttended: rows.filter((r) => r.daysSince === null).sort((a, b) => a.name.localeCompare(b.name, "ko")),
   };
