@@ -36,7 +36,8 @@
   --chart-granfondo: #e87ba4;
 }
 
-@media (prefers-color-scheme: dark) {
+/* 인쇄·PDF는 항상 밝은 색으로 나오도록 화면에서만 어두운 색을 쓴다 */
+@media screen and (prefers-color-scheme: dark) {
   :root {
     --paper: #0f1614;
     --paper-raised: #161f1d;
@@ -176,6 +177,11 @@ body {
 @media print {
   @page {
     margin: 10mm;
+  }
+  /* 배지·막대 색이 인쇄 설정과 상관없이 그대로 나오게 */
+  * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 }
 
